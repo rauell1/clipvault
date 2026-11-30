@@ -35,6 +35,8 @@ There is no ClipVault server. The only network hosts the app ever contacts are:
 - **Paste or share** — works from the system share sheet (`ACTION_SEND`) and from
   "Open with" (`ACTION_VIEW`); noisy share text like
   `Look at this 😂 https://x.com/foo/status/123?s=20 lol` is cleaned automatically.
+- **Finishes the job for you** — choose what happens after a save: open the video,
+  send it straight to another app, or stay quiet.
 - **Inspect before downloading** — thumbnail, title, uploader, duration, view count,
   available resolutions.
 - **Quality picker** limited to resolutions the post actually exposes
@@ -80,7 +82,7 @@ gradle :app:assembleRelease \
 > This repository intentionally contains **zero binary files**: no PNG icons, no
 > `gradle-wrapper.jar`. The launcher icon is an Android Adaptive **Vector**
 > Drawable (`res/drawable/ic_launcher_*` + `res/mipmap-anydpi-v26/*.xml`) and the
-> workflows install Gradle 8.10.2 with `gradle/actions/setup-gradle@v4` before
+> workflows install Gradle 8.10.2 with `gradle/actions/setup-gradle@v5` before
 > calling `gradle …` directly.
 
 ### ABI splits
@@ -130,8 +132,10 @@ base64 -w0 clipvault.jks    # macOS: base64 -i clipvault.jks
 > `./scripts/setup-signing.sh` automates the keytool + base64 steps and prints the
 > exact `gh secret set` commands.
 
-Without these secrets the release workflow still builds, but signs with the debug
-key and prints a warning — such an APK cannot update a previously installed build.
+Without these secrets the release workflow still builds, but signs with a
+**throwaway debug key generated fresh on every run** — such an APK cannot update an
+install created by any other run. The job summary prints exactly what to add. Add
+the secrets before publishing anything you care about.
 
 ### 2. Cut your first release
 
@@ -150,6 +154,11 @@ The workflow builds, signs, and attaches to the GitHub Release:
 - `SHA256SUMS.txt`
 
 Build time is roughly 3–5 minutes on a cold cache.
+
+> **If "Release APK" is missing from the Actions sidebar**, the workflow file is not
+> on the repository's **default branch** yet. GitHub only lists and dispatches
+> workflows that exist there. Merge your branch into `main` (this repo already is),
+> then reload the Actions tab — no settings change is required.
 
 ### 3. Install on your phone
 

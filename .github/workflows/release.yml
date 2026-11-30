@@ -77,7 +77,25 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
           if [[ -z "${KEYSTORE_BASE64}" ]]; then
-            echo "::warning title=Unsigned release::KEYSTORE_BASE64 is not set. The release will be signed with the debug key and cannot update an existing install. See README → Signing."
+            {
+              echo "### Release key is not configured"
+              echo ""
+              echo "This run builds a **debug-signed** APK: GitHub mints a new debug key on"
+              echo "every run, so this build **cannot** be upgraded in place by a later release."
+              echo ""
+              echo "Add these repository secrets and re-run to publish a proper release:"
+              echo ""
+              echo "| Secret | Value |"
+              echo "| --- | --- |"
+              echo "| \`KEYSTORE_BASE64\` | \`base64 -w0 clipvault.jks\` |"
+              echo "| \`KEYSTORE_PASSWORD\` | your keystore password |"
+              echo "| \`KEY_ALIAS\` | \`clipvault\` |"
+              echo "| \`KEY_PASSWORD\` | your key password |"
+              echo ""
+              echo "Generate the key once, then keep it forever — see README → Signing."
+              echo "One command does all of it: \`scripts/setup-signing.sh\`."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning title=Unsigned release::KEYSTORE_BASE64 is not set, so this APK is signed with a throwaway debug key and cannot be updated in place."
             echo "available=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -148,9 +166,11 @@ jobs:
             **ClipVault ${{ steps.version.outputs.name }}** — 100% on-device video & audio downloader.
 
             ### Install
-            1. Download **ClipVault-${{ steps.version.outputs.name }}-arm64-v8a.apk** (most phones).
-            2. If your device is 32-bit only, use **ClipVault-${{ steps.version.outputs.name }}-universal.apk**.
-            3. Verify your download against `SHA256SUMS.txt` if you like.
+            1. Download **ClipVault-${{ steps.version.outputs.name }}-arm64-v8a.apk** — correct for essentially every
+               phone made since 2016 (smallest download).
+            2. **ClipVault-${{ steps.version.outputs.name }}-universal.apk** works on both 64-bit and 32-bit
+               devices; pick it if the arm64 build refuses to install.
+            3. Optionally check your download against `SHA256SUMS.txt`.
 
             Existing installs will be offered this update automatically via **Settings → Check for updates**
             (or on launch when "Check on launch" is enabled).
