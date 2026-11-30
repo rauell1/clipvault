@@ -239,6 +239,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                 InlineNotice(
                     text = "Tap the switch again after granting \"Display over other apps\" so the bubble can appear.",
                     tone = BannerTone.Warning,
+                    onDismiss = {},
                 )
                 Divider()
                 Row(

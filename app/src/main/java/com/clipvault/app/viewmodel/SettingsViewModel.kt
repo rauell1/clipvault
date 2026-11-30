@@ -4,7 +4,6 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.clipvault.app.BuildConfig
-import com.clipvault.app.BuildConfig
 import com.clipvault.app.ClipVaultApp
 import com.clipvault.app.diagnostics.Diagnostics
 import com.clipvault.app.service.QuickCaptureService
@@ -129,16 +128,16 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         if (enabled) {
             if (!QuickCaptureService.canDrawOverlays(context)) {
                 _state.update { it.copy(quickCaptureEnabled = true) }
-                store.setQuickCaptureEnabled(true)
+                launch { store.setQuickCaptureEnabled(true) }
                 QuickCaptureService.openOverlaySettings(context)
                 return
             }
             _state.update { it.copy(quickCaptureEnabled = true, overlayPermissionGranted = true) }
-            store.setQuickCaptureEnabled(true)
+            launch { store.setQuickCaptureEnabled(true) }
             QuickCaptureService.start(context)
         } else {
             _state.update { it.copy(quickCaptureEnabled = false) }
-            store.setQuickCaptureEnabled(false)
+            launch { store.setQuickCaptureEnabled(false) }
             QuickCaptureService.stop(context)
         }
     }
