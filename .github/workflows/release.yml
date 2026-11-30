@@ -166,18 +166,41 @@ jobs:
             **ClipVault ${{ steps.version.outputs.name }}** — 100% on-device video & audio downloader.
 
             ### Install
-            1. Download **ClipVault-${{ steps.version.outputs.name }}-arm64-v8a.apk** — correct for essentially every
-               phone made since 2016 (smallest download).
-            2. **ClipVault-${{ steps.version.outputs.name }}-universal.apk** works on both 64-bit and 32-bit
-               devices; pick it if the arm64 build refuses to install.
-            3. Optionally check your download against `SHA256SUMS.txt`.
 
-            Existing installs will be offered this update automatically via **Settings → Check for updates**
-            (or on launch when "Check on launch" is enabled).
+            | Your phone | Download |
+            | --- | --- |
+            | Almost any phone since 2016 (64-bit ARM) | **ClipVault-${{ steps.version.outputs.name }}-arm64-v8a.apk** |
+            | Older / 32-bit-only device, or arm64 refuses to install | **ClipVault-${{ steps.version.outputs.name }}-universal.apk** |
 
-            ### Notes
-            - Everything runs on your device. No backend, no account, no telemetry.
-            - Only download content you own or are licensed to download.
+            1. Open the APK on your phone and allow "install unknown apps" for your browser when prompted.
+            2. Verify the file against `SHA256SUMS.txt` if you like:
+               `sha256sum -c SHA256SUMS.txt` on Linux/macOS, or compare the first 8 characters.
+            3. Install. Existing ClipVault installs will be offered this version automatically via
+               **Settings → Check for updates**, or on launch when **Check for launch** is enabled.
+
+            ### What's in ClipVault
+
+            Paste or share a link from **X, Instagram, TikTok, LinkedIn or YouTube** and the video or audio
+            is saved to `Movies/ClipVault` / `Music/ClipVault`. No backend, no account, no telemetry:
+            yt-dlp, FFmpeg and aria2c run entirely on your phone.
+
+            - Quality picker limited to the resolutions a post actually offers, plus audio-only (M4A/MP3/Opus/FLAC/WAV)
+            - Foreground downloads with live progress, one-tap cancel, Wi-Fi-only mode
+            - Local history with open / share / delete
+            - Optional cookies.txt import for posts that need a session
+            - Engine self-update and in-app app updates from this page
+
+            ### About this release channel
+
+            This GitHub build includes YouTube support. A separate **Google Play** build exists without
+            YouTube, because Play policy prohibits YouTube downloading; see
+            [`docs/PLAY_COMPLIANCE.md`](https://github.com/${{ github.repository }}/blob/main/docs/PLAY_COMPLIANCE.md).
+            This release page is the only official source for the full build.
+
+            ### Privacy and rights
+
+            Everything runs on your device — [`privacy policy`](https://github.com/${{ github.repository }}/blob/main/docs/PRIVACY.md).
+            Only download content you own or are licensed to download, and respect each platform's terms.
           files: |
             dist/*.apk
             dist/SHA256SUMS.txt
