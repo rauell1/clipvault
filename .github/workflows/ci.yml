@@ -73,6 +73,16 @@ jobs:
           compact="$(echo "$errors" | tr '\n' '|' | cut -c1-7000 | sed 's/%/%25/g')"
           echo "::error title=All diagnostics (compact)::$compact"
 
+      # Print the produced APK names so the release workflow's rename rules
+      # (app-<abi>-release.apk -> ClipVault-<version>-<abi>.apk) stay in sync.
+      - name: Report APK inventory
+        if: success()
+        run: |
+          find app/build/outputs/apk -name '*.apk' -printf '%p (%s bytes)\n'
+          find app/build/outputs/apk -name '*.apk' | while read -r apk; do
+            echo "::notice title=APK::$(basename "$apk")"
+          done
+
       - name: Upload debug APKs
         if: success()
         uses: actions/upload-artifact@v4
