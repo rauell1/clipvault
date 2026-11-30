@@ -14,6 +14,9 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4g
+
 jobs:
   build:
     name: Build debug APK
@@ -31,7 +34,6 @@ jobs:
           java-version: "17"
 
       # Provides Gradle 8.10.2 on PATH *without* a committed gradle-wrapper.jar.
-      # The wrapper jar is intentionally absent from this repository.
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -46,22 +48,45 @@ jobs:
 
       - name: Assemble debug
         run: |
-          gradle --no-daemon --stacktrace \
+          set -o pipefail
+          gradle --no-daemon --stacktrace --console=plain \
             -PgithubOwner="${{ steps.slug.outputs.owner }}" \
             -PgithubRepo="${{ steps.slug.outputs.repo }}" \
-            :app:assembleDebug
+            :app:assembleDebug 2>&1 | tee build.log
+
+      # Actions logs are not always reachable from automation clients, so mirror
+      # the compiler diagnostics into annotations, which are.
+      - name: Surface compiler errors
+        if: failure()
+        run: |
+          if [ ! -f build.log ]; then
+            echo "::error title=Build::Gradle did not produce build.log"
+            exit 0
+          fi
+          errors="$(grep -E '^e: ' build.log | sort -u | head -40)"
+          if [ -z "$errors" ]; then
+            errors="$(grep -E 'FAILURE:|What went wrong|Caused by:|error:|Could not' -A3 build.log | head -60)"
+          fi
+          echo "$errors" | sed 's/%/%25/g' | head -10 | while IFS= read -r line; do
+            echo "::error title=Kotlin::$line"
+          done
+          compact="$(echo "$errors" | tr '\n' '|' | cut -c1-7000 | sed 's/%/%25/g')"
+          echo "::error title=All diagnostics (compact)::$compact"
 
       - name: Upload debug APKs
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: clipvault-debug-${{ github.sha }}
-          path: |
-            app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
 
       - name: Build report
         if: always()
         run: |
-          echo "### ClipVault build" >> "$GITHUB_STEP_SUMMARY"
-          find app/build/outputs/apk -name '*.apk' -printf '%f — %s bytes\n' 2>/dev/null >> "$GITHUB_STEP_SUMMARY" || true
+          {
+            echo "### ClipVault build"
+            grep -E '^e: ' build.log | sort -u | head -50 || true
+            find app/build/outputs/apk -name '*.apk' -printf '%f — %s bytes\n' 2>/dev/null || true
+          } >> "$GITHUB_STEP_SUMMARY"
