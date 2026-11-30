@@ -257,7 +257,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 _state.update { it.copy(installState = InstallState.Downloading(percent)) }
             }.onSuccess { file: File ->
                 _state.update { it.copy(installState = InstallState.ReadyToInstall) }
-                updater.install(file, host ?: application)
+                updater.install(file, host ?: getApplication())
             }.onFailure { throwable ->
                 _state.update {
                     it.copy(installState = InstallState.Failed(throwable.message ?: "Download failed."))

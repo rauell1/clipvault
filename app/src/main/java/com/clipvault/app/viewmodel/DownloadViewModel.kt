@@ -7,6 +7,7 @@ import com.clipvault.app.ClipVaultApp
 import com.clipvault.app.data.model.AudioFormat
 import com.clipvault.app.data.model.DownloadRequest
 import com.clipvault.app.data.model.MediaKind
+import com.clipvault.app.data.model.Platform
 import com.clipvault.app.data.model.VideoMetadata
 import com.clipvault.app.data.model.VideoQuality
 import com.clipvault.app.data.prefs.AppSettings
