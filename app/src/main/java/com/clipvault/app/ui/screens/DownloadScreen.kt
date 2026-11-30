@@ -141,7 +141,7 @@ fun DownloadScreen(viewModel: DownloadViewModel) {
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Platform.available.forEach { platform ->
+            Platform.primary.forEach { platform ->
                 PlatformChip(
                     platform = platform,
                     selected = state.detectedPlatform == platform,

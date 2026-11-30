@@ -434,6 +434,30 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                 color = ClipVaultColors.TextTertiary,
                 modifier = Modifier.padding(vertical = 12.dp),
             )
+            Divider()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .rippleClickable {
+                        val url = "https://${state.settings.githubOwner}.github.io/" +
+                            state.settings.githubRepo + "/"
+                        runCatching { context.startActivity(MediaIntents.openBrowser(context, url)) }
+                    }
+                    .padding(vertical = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Project website",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = ClipVaultColors.TextPrimary,
+                )
+                Text(
+                    text = "Open ↗",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = ClipVaultColors.Primary,
+                )
+            }
         }
 
         Spacer(Modifier.height(28.dp))
@@ -464,8 +488,8 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
             downloadPercent = (installState as? InstallState.Downloading)?.percent,
             installReady = installState is InstallState.ReadyToInstall,
             failureMessage = (installState as? InstallState.Failed)?.message,
-            onDownload = { viewModel.downloadAndInstall(updates.release) },
-            onInstall = { viewModel.downloadAndInstall(updates.release) },
+            onDownload = { viewModel.downloadAndInstall(updates.release, context) },
+            onInstall = { viewModel.downloadAndInstall(updates.release, context) },
             onOpenReleasePage = {
                 runCatching {
                     context.startActivity(

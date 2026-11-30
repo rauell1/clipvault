@@ -47,20 +47,6 @@ android {
     namespace = "com.clipvault.app"
     compileSdk = 35
 
-    // ---------------------------------------------------------------------------
-    // Distribution channel.
-    //
-    //   github (default) : this repository's Releases. Full feature set.
-    //   play             : Google Play App Bundle. YouTube extraction is compiled
-    //                      OUT because Play policy forbids it; the APK is also
-    //                      signed by Play App Signing rather than by us.
-    //
-    //   gradle :app:assembleRelease             -> GitHub APKs
-    //   gradle :app:bundleRelease -Pdistribution=play   -> Play AAB
-    // ---------------------------------------------------------------------------
-    val distribution = (project.findProperty("distribution") as String?)?.lowercase() ?: "github"
-    val isPlayDistribution = distribution == "play"
-
     defaultConfig {
         applicationId = "com.clipvault.app"
         minSdk = 26
@@ -88,10 +74,7 @@ android {
         buildConfigField("String", "GITHUB_OWNER", "\"$githubOwner\"")
         buildConfigField("String", "GITHUB_REPO", "\"$githubRepo\"")
         buildConfigField("String", "YTDLP_VERSION", "\"${libs.versions.youtubedlAndroid.get()}\"")
-        // Google Play policy forbids YouTube downloading, so -Pdistribution=play
-        // compiles YouTube support out entirely. Default (GitHub) keeps it.
-        buildConfigField("boolean", "ENABLE_YOUTUBE", "${!isPlayDistribution}")
-        buildConfigField("String", "DISTRIBUTION_CHANNEL", "\"$distribution\"")
+
 
         // ABI filtering is done by the `splits` block below. Do NOT also set
         // ndk.abiFilters here: AGP rejects the combination with ABI splits.
@@ -140,9 +123,7 @@ android {
      */
     splits {
         abi {
-            // App Bundles are device-split by Play itself; ABI splits only apply
-            // to the GitHub APK channel.
-            isEnable = !isPlayDistribution
+            isEnable = true
             reset()
             include("arm64-v8a", "armeabi-v7a")
             isUniversalApk = true

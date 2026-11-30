@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClipVault — on-device video &amp; audio downloader for Android</title>
+<meta name="description" content="ClipVault saves video and audio from X, Instagram, TikTok, LinkedIn and YouTube directly on your phone. No account, no cloud, no tracking. Free download for Android.">
+<meta name="theme-color" content="#09090B">
+<meta property="og:title" content="ClipVault — on-device video &amp; audio downloader">
+<meta property="og:description" content="Paste a link, get the file. Everything happens on your phone: no backend, no account, no tracking.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="assets/feature-graphic-1024x500.png">
+<link rel="icon" type="image/png" href="assets/icon-512.png">
+<link rel="apple-touch-icon" href="assets/icon-512.png">
+<style>
+  :root{
+    --bg:#09090B; --surface:#141418; --surface-hi:#1C1C22; --outline:#2A2A33;
+    --primary:#6C5CFF; --primary-dim:#4B3FD1; --text:#F2F2F7; --muted:#9A9AA8;
+    --success:#4ADE80; --warning:#FBBF24; --radius:18px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.6; -webkit-font-smoothing:antialiased;
+  }
+  a{color:inherit;text-decoration:none}
+  .wrap{width:100%;max-width:1040px;margin:0 auto;padding:0 24px}
+  .glow{
+    position:fixed;inset:0;pointer-events:none;z-index:0;
+    background:
+      radial-gradient(680px 420px at 12% -8%, rgba(108,92,255,.22), transparent 70%),
+      radial-gradient(520px 340px at 92% 4%, rgba(108,92,255,.10), transparent 70%);
+  }
+  main,header,footer{position:relative;z-index:1}
+
+  /* ---------- header ---------- */
+  header{padding:26px 0}
+  .nav{display:flex;align-items:center;justify-content:space-between;gap:16px}
+  .brand{display:flex;align-items:center;gap:12px;font-weight:700;letter-spacing:-.02em;font-size:19px}
+  .brand img{width:38px;height:38px;border-radius:11px;display:block}
+  .navlinks{display:flex;gap:26px;font-size:14.5px;color:var(--muted)}
+  .navlinks a:hover{color:var(--text)}
+  @media(max-width:720px){.navlinks{display:none}}
+
+  /* ---------- hero ---------- */
+  .hero{padding:40px 0 8px;text-align:center}
+  .pill{
+    display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;
+    background:rgba(108,92,255,.12);border:1px solid rgba(108,92,255,.32);
+    color:#C7C0FF;font-size:13px;font-weight:600;margin-bottom:22px;
+  }
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--success);box-shadow:0 0 0 3px rgba(74,222,128,.16)}
+  h1{
+    font-size:clamp(34px,6vw,58px);line-height:1.05;letter-spacing:-.035em;
+    margin:0 0 18px;font-weight:800;
+  }
+  h1 .accent{background:linear-gradient(135deg,#8B7DFF,#6C5CFF 55%,#4B3FD1);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .lede{font-size:clamp(16px,2.1vw,19px);color:var(--muted);max-width:640px;margin:0 auto 34px}
+  .lede strong{color:var(--text);font-weight:600}
+
+  /* ---------- download panel ---------- */
+  .panel{
+    background:linear-gradient(180deg,rgba(28,28,34,.92),rgba(20,20,24,.92));
+    border:1px solid var(--outline);border-radius:calc(var(--radius) + 6px);
+    padding:26px;text-align:left;box-shadow:0 24px 60px -30px rgba(0,0,0,.9);
+  }
+  .panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+  .panel-title{font-size:13px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:700}
+  .version{
+    display:inline-flex;align-items:center;gap:9px;font-size:22px;font-weight:800;letter-spacing:-.02em;
+  }
+  .badge-latest{
+    font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;
+    background:rgba(74,222,128,.14);color:var(--success);border:1px solid rgba(74,222,128,.34);
+    padding:4px 9px;border-radius:999px;
+  }
+  .meta{font-size:13.5px;color:var(--muted);margin-top:2px}
+  .meta a{color:#B9B2FF;border-bottom:1px solid rgba(185,178,255,.3)}
+
+  .abis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0 14px}
+  @media(max-width:760px){.abis{grid-template-columns:1fr}}
+  .abi{
+    display:block;background:var(--surface);border:1px solid var(--outline);border-radius:var(--radius);
+    padding:16px 16px 15px;transition:border-color .18s,transform .18s,background .18s;
+  }
+  .abi:hover{border-color:rgba(108,92,255,.65);transform:translateY(-2px);background:var(--surface-hi)}
+  .abi.primary{border-color:rgba(108,92,255,.55);background:linear-gradient(180deg,rgba(108,92,255,.10),rgba(20,20,24,.6))}
+  .abi-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+  .abi-name{font-weight:750;font-size:15.5px;letter-spacing:-.01em}
+  .tag{font-size:10.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;padding:3px 8px;border-radius:999px}
+  .tag.rec{background:rgba(108,92,255,.18);color:#B9B2FF;border:1px solid rgba(108,92,255,.4)}
+  .tag.alt{background:rgba(154,154,168,.12);color:var(--muted);border:1px solid rgba(154,154,168,.24)}
+  .abi-desc{font-size:13px;color:var(--muted);line-height:1.45}
+  .abi-size{font-size:12.5px;color:#8F8FA0;margin-top:8px;font-variant-numeric:tabular-nums}
+  .abi-cta{margin-top:11px;font-size:13.5px;font-weight:700;color:#B9B2FF;display:flex;align-items:center;gap:6px}
+
+  .checks{
+    display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+    font-size:13px;color:var(--muted);border-top:1px solid var(--outline);padding-top:16px;margin-top:4px;
+  }
+  .checks a{color:#B9B2FF;border-bottom:1px solid rgba(185,178,255,.3)}
+  .sep{color:#3A3A46}
+
+  /* ---------- trust row ---------- */
+  .trust{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:38px 0 0}
+  @media(max-width:760px){.trust{grid-template-columns:repeat(2,1fr)}}
+  .trust div{background:rgba(20,20,24,.7);border:1px solid var(--outline);border-radius:14px;padding:14px 16px}
+  .trust b{display:block;font-size:14.5px;margin-bottom:2px}
+  .trust span{font-size:12.5px;color:var(--muted)}
+
+  /* ---------- sections ---------- */
+  section{padding:64px 0}
+  h2{font-size:clamp(24px,3.6vw,34px);letter-spacing:-.025em;margin:0 0 12px;font-weight:780}
+  .sub{color:var(--muted);margin:0 0 34px;max-width:620px;font-size:15.5px}
+
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  @media(max-width:860px){.grid{grid-template-columns:1fr 1fr}}
+  @media(max-width:560px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--surface);border:1px solid var(--outline);border-radius:var(--radius);padding:20px}
+  .card h3{margin:0 0 6px;font-size:15.5px;letter-spacing:-.01em}
+  .card p{margin:0;font-size:13.8px;color:var(--muted);line-height:1.55}
+  .card .ico{
+    width:32px;height:32px;border-radius:9px;display:grid;place-items:center;margin-bottom:12px;
+    background:rgba(108,92,255,.14);border:1px solid rgba(108,92,255,.28);color:#B9B2FF;font-size:15px;
+  }
+
+  .sources{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+  .src{
+    display:inline-flex;align-items:center;gap:8px;padding:9px 15px;border-radius:999px;
+    background:var(--surface);border:1px solid var(--outline);font-size:14px;font-weight:600;
+  }
+  .src i{width:8px;height:8px;border-radius:50%;display:block}
+
+  /* ---------- steps ---------- */
+  .steps{counter-reset:s;display:grid;gap:14px}
+  .step{
+    counter-increment:s;display:grid;grid-template-columns:38px 1fr;gap:16px;align-items:start;
+    background:var(--surface);border:1px solid var(--outline);border-radius:var(--radius);padding:18px 20px;
+  }
+  .step::before{
+    content:counter(s);grid-row:1;width:32px;height:32px;border-radius:50%;
+    display:grid;place-items:center;font-weight:800;font-size:14px;
+    background:rgba(108,92,255,.16);border:1px solid rgba(108,92,255,.36);color:#C7C0FF;
+  }
+  .step h3{margin:0 0 4px;font-size:15px}
+  .step p{margin:0;font-size:13.8px;color:var(--muted)}
+  .step code{background:#0D0D11;border:1px solid var(--outline);padding:1px 6px;border-radius:6px;font-size:12.5px;color:#C7C0FF}
+
+  /* ---------- releases table ---------- */
+  .rel-table{width:100%;border-collapse:collapse;font-size:14px}
+  .rel-table th{
+    text-align:left;font-size:11px;letter-spacing:.09em;text-transform:uppercase;
+    color:var(--muted);font-weight:750;padding:0 14px 10px;border-bottom:1px solid var(--outline);
+  }
+  .rel-table td{padding:14px;border-bottom:1px solid rgba(42,42,51,.6);vertical-align:middle}
+  .rel-table tr:last-child td{border-bottom:none}
+  .rel-table tr.cur{background:rgba(108,92,255,.055)}
+  .vtag{font-weight:750;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+  .chip{
+    display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;
+    padding:3px 8px;border-radius:999px;margin-left:8px;vertical-align:1px;
+  }
+  .chip.latest{background:rgba(74,222,128,.14);color:var(--success);border:1px solid rgba(74,222,128,.34)}
+  .chip.old{background:rgba(154,154,168,.1);color:var(--muted);border:1px solid rgba(154,154,168,.22)}
+  .rel-actions{display:flex;gap:14px;flex-wrap:wrap;font-size:13.5px;font-weight:650}
+  .rel-actions a{color:#B9B2FF;border-bottom:1px solid rgba(185,178,255,.28)}
+  .rel-actions a:hover{color:#D6D1FF}
+  .table-scroll{overflow-x:auto;border:1px solid var(--outline);border-radius:var(--radius);background:var(--surface);padding:18px}
+
+  /* ---------- notice ---------- */
+  .notice{
+    background:linear-gradient(180deg,rgba(251,191,36,.07),rgba(20,20,24,.5));
+    border:1px solid rgba(251,191,36,.26);border-radius:var(--radius);padding:20px 22px;
+  }
+  .notice h3{margin:0 0 8px;font-size:15.5px;color:var(--warning)}
+  .notice p{margin:0;font-size:13.8px;color:var(--muted)}
+  .notice p + p{margin-top:10px}
+
+  footer{border-top:1px solid var(--outline);padding:34px 0 46px;color:var(--muted);font-size:13.5px}
+  .foot{display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;align-items:center}
+  .foot-links{display:flex;gap:20px;flex-wrap:wrap}
+  .foot-links a:hover{color:var(--text)}
+</style>
+</head>
+<body>
+<div class="glow"></div>
+
+<header>
+  <div class="wrap nav">
+    <a class="brand" href="#top">
+      <img src="assets/icon-512.png" alt="ClipVault icon">
+      ClipVault
+    </a>
+    <nav class="navlinks">
+      <a href="#download">Download</a>
+      <a href="#features">Features</a>
+      <a href="#releases">Releases</a>
+      <a href="#install">Install</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <div class="wrap hero">
+    <div class="pill"><span class="dot"></span> Latest release <strong>v1.0.0</strong> · Android 8.0+</div>
+    <h1>Your link.<br><span class="accent">Your file. Your phone.</span></h1>
+    <p class="lede">
+      ClipVault saves video and audio from <strong>X, Instagram, TikTok, LinkedIn and YouTube</strong>.
+      Paste or share a link and it lands in your gallery. No account, no cloud, no tracking —
+      every byte is fetched and written on your device.
+    </p>
+
+    <!-- ------------------------------- DOWNLOAD ------------------------------- -->
+    <div class="panel" id="download">
+      <div class="panel-head">
+        <div>
+          <div class="panel-title">Download for Android</div>
+          <div class="version" style="margin-top:6px">
+            v1.0.0 <span class="badge-latest">Latest</span>
+          </div>
+          <div class="meta">
+            Released 30 November 2026 · <a href="#releases">all releases</a> ·
+            <a href="https://github.com/rauell1/clipvault/releases/download/v1.0.0/SHA256SUMS.txt">checksums</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="abis">
+        <a class="abi primary" href="https://github.com/rauell1/clipvault/releases/download/v1.0.0/ClipVault-1.0.0-arm64-v8a.apk">
+          <div class="abi-top">
+            <span class="abi-name">arm64-v8a</span>
+            <span class="tag rec">Recommended</span>
+          </div>
+          <div class="abi-desc">Nearly every Android phone made since 2016.</div>
+          <div class="abi-size">39.1 MB · smallest download</div>
+          <div class="abi-cta">Download APK →</div>
+        </a>
+
+        <a class="abi" href="https://github.com/rauell1/clipvault/releases/download/v1.0.0/ClipVault-1.0.0-armeabi-v7a.apk">
+          <div class="abi-top">
+            <span class="abi-name">armeabi-v7a</span>
+            <span class="tag alt">32-bit</span>
+          </div>
+          <div class="abi-desc">Older 32-bit devices only.</div>
+          <div class="abi-size">36.7 MB</div>
+          <div class="abi-cta">Download APK →</div>
+        </a>
+
+        <a class="abi" href="https://github.com/rauell1/clipvault/releases/download/v1.0.0/ClipVault-1.0.0-universal.apk">
+          <div class="abi-top">
+            <span class="abi-name">universal</span>
+            <span class="tag alt">Fallback</span>
+          </div>
+          <div class="abi-desc">Contains every ABI. Use if the arm64 build refuses to install.</div>
+          <div class="abi-size">140.4 MB · larger</div>
+          <div class="abi-cta">Download APK →</div>
+        </a>
+      </div>
+
+      <div class="checks">
+        <span>✓ Signed APKs</span><span class="sep">·</span>
+        <span>✓ SHA-256 checksums</span><span class="sep">·</span>
+        <span>✓ No account needed</span><span class="sep">·</span>
+        <span><a href="https://github.com/rauell1/clipvault/releases">View on GitHub</a></span>
+      </div>
+    </div>
+
+    <div class="trust">
+      <div><b>100% on-device</b><span>yt-dlp, FFmpeg and aria2c run locally</span></div>
+      <div><b>No backend</b><span>there is no ClipVault server</span></div>
+      <div><b>No tracking</b><span>no analytics, no ads, no account</span></div>
+      <div><b>GPL-3.0</b><span>source is auditable</span></div>
+    </div>
+  </div>
+
+  <!-- ------------------------------- FEATURES ------------------------------- -->
+  <section id="features">
+    <div class="wrap">
+      <h2>Small app. Real job.</h2>
+      <p class="sub">ClipVault does one thing well instead of wrapping a browser in ads.</p>
+
+      <div class="grid">
+        <div class="card">
+          <div class="ico">↗</div>
+          <h3>Paste or share</h3>
+          <p>Use the system share sheet or paste noisy text. <code>Look at this 😂 https://x.com/…/status/123?s=20</code> becomes a clean link automatically.</p>
+        </div>
+        <div class="card">
+          <div class="ico">◉</div>
+          <h3>Inspect before saving</h3>
+          <p>Thumbnail, title, creator, duration and the resolutions the post actually offers — no guessing what you'll get.</p>
+        </div>
+        <div class="card">
+          <div class="ico">▤</div>
+          <h3>Real quality choices</h3>
+          <p>Best, 4K, 1440p, 1080p, 720p, 480p or 360p — only the ones the source exposes — or audio-only.</p>
+        </div>
+        <div class="card">
+          <div class="ico">♫</div>
+          <h3>Audio extraction</h3>
+          <p>Keep just the sound as M4A, MP3, Opus, FLAC or WAV, converted locally by FFmpeg.</p>
+        </div>
+        <div class="card">
+          <div class="ico">▲</div>
+          <h3>Finishes the job</h3>
+          <p>Live progress in the notification, one-tap cancel, Wi-Fi-only mode, and an optional open-or-share when it's done.</p>
+        </div>
+        <div class="card">
+          <div class="ico">⟳</div>
+          <h3>Stays current</h3>
+          <p>The extraction engine updates itself, and the app updates from GitHub Releases with a signature check.</p>
+        </div>
+      </div>
+
+      <div class="sources">
+        <span class="src"><i style="background:#F2F2F7"></i>X (Twitter)</span>
+        <span class="src"><i style="background:#E1306C"></i>Instagram</span>
+        <span class="src"><i style="background:#25F4EE"></i>TikTok</span>
+        <span class="src"><i style="background:#0A66C2"></i>LinkedIn</span>
+        <span class="src"><i style="background:#FF3355"></i>YouTube</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ------------------------------- INSTALL ------------------------------- -->
+  <section id="install">
+    <div class="wrap">
+      <h2>Install in four steps</h2>
+      <p class="sub">ClipVault is not on Google Play, so Android will ask you to confirm once. This is normal for apps installed from a web page.</p>
+
+      <div class="steps">
+        <div class="step">
+          <div>
+            <h3>Download the arm64-v8a APK</h3>
+            <p>Tap the recommended card above. On a phone this saves to <code>Downloads</code>.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div>
+            <h3>Allow installs from your browser</h3>
+            <p>When prompted, tap <strong>Settings</strong> → enable <strong>Allow from this source</strong> for your browser, then go back.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div>
+            <h3>Confirm the install</h3>
+            <p>Play Protect may warn about an unknown developer. Tap <strong>More details → Install anyway</strong> if you trust the source — and verify the checksum first if you want certainty.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div>
+            <h3>Open and paste a link</h3>
+            <p>Share a post to ClipVault from any app, or paste a link directly. That's it.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="notice" style="margin-top:22px">
+        <h3>Verifying your download</h3>
+        <p>Every asset has a SHA-256 checksum in <a href="https://github.com/rauell1/clipvault/releases/download/v1.0.0/SHA256SUMS.txt" style="color:#FBBF24">SHA256SUMS.txt</a>.</p>
+        <p><code style="background:#0D0D11;border:1px solid #2A2A33;padding:2px 7px;border-radius:6px">sha256sum ClipVault-1.0.0-arm64-v8a.apk</code> — the first characters should match the line for that file.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ------------------------------- RELEASES ------------------------------- -->
+  <section id="releases">
+    <div class="wrap">
+      <h2>Releases</h2>
+      <p class="sub">Every version, newest first. Older builds stay online so you can roll back.</p>
+
+      <div class="table-scroll">
+        <table class="rel-table">
+          <thead>
+            <tr>
+              <th>Version</th>
+              <th>Released</th>
+              <th>Downloads</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="cur">
+              <td><span class="vtag">v1.0.0</span><span class="chip latest">Latest</span></td>
+              <td style="color:#9A9AA8">30 Nov 2026</td>
+              <td>
+                <div class="rel-actions">
+                  <a href="https://github.com/rauell1/clipvault/releases/download/v1.0.0/ClipVault-1.0.0-arm64-v8a.apk">arm64-v8a</a>
+                  <a href="https://github.com/rauell1/clipvault/releases/download/v1.0.0/ClipVault-1.0.0-armeabi-v7a.apk">armeabi-v7a</a>
+                  <a href="https://github.com/rauell1/clipvault/releases/download/v1.0.0/ClipVault-1.0.0-universal.apk">universal</a>
+                  <a href="https://github.com/rauell1/clipvault/releases/download/v1.0.0/SHA256SUMS.txt">checksums</a>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p style="font-size:13px;color:#9A9AA8;margin-top:14px">
+        Earlier releases appear here as they are published. The authoritative list is always
+        <a href="https://github.com/rauell1/clipvault/releases" style="color:#B9B2FF">github.com/rauell1/clipvault/releases</a>.
+      </p>
+    </div>
+  </section>
+
+  <!-- ------------------------------- FAQ ------------------------------- -->
+  <section id="faq">
+    <div class="wrap">
+      <h2>Questions</h2>
+      <p class="sub">The ones people actually ask.</p>
+
+      <div class="grid" style="grid-template-columns:1fr 1fr">
+        <div class="card">
+          <h3>Why isn't it on Google Play?</h3>
+          <p>Play policy prohibits apps that download from YouTube. ClipVault's core feature is saving your own links, so it can't comply without losing that. It ships directly from GitHub Releases instead.</p>
+        </div>
+        <div class="card">
+          <h3>Which APK should I pick?</h3>
+          <p>Almost everyone wants <strong>arm64-v8a</strong>. If it refuses to install, use the <strong>universal</strong> build, which works on any 32- or 64-bit ARM device.</p>
+        </div>
+        <div class="card">
+          <h3>How do updates work?</h3>
+          <p>Open <strong>Settings → Check for updates</strong>. ClipVault downloads the matching APK, verifies it was signed with the same key, and hands it to Android's installer.</p>
+        </div>
+        <div class="card">
+          <h3>Does it need special permissions?</h3>
+          <p>Only storage-for-media (via MediaStore on Android 10+), the network, notifications for progress, and permission to install its own updates.</p>
+        </div>
+        <div class="card">
+          <h3>Does it work offline?</h3>
+          <p>It downloads to your device and never uploads anything, but it does need a connection to fetch the link you give it. Everything after that is local.</p>
+        </div>
+        <div class="card">
+          <h3>Is downloading allowed?</h3>
+          <p>Only save content you own, created, or are licensed to keep. Respect the platform's terms and the creator's wishes. ClipVault is a tool, not a licence.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <div>© 2026 ClipVault · GPL-3.0 · Not affiliated with X, Instagram, TikTok, LinkedIn or YouTube.</div>
+    <div class="foot-links">
+      <a href="https://github.com/rauell1/clipvault">Source</a>
+      <a href="https://github.com/rauell1/clipvault/blob/main/docs/PRIVACY.md">Privacy</a>
+      <a href="https://github.com/rauell1/clipvault/releases">Releases</a>
+      <a href="https://github.com/rauell1/clipvault/issues">Issues</a>
+    </div>
+  </div>
+</footer>
+</body>
+</html>
