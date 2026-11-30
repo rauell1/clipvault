@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="store/icon-512.png" width="112" height="112" alt="ClipVault icon">
+
 # ClipVault
 
 **A 100% on-device video & audio downloader for Android.**
@@ -107,11 +109,12 @@ gradle :app:assembleRelease \
   -PversionName=1.0.0 -PversionCode=10000
 ```
 
-> This repository intentionally contains **zero binary files**: no PNG icons, no
+> The **app itself** contains zero binary assets: no PNG icons, no
 > `gradle-wrapper.jar`. The launcher icon is an Android Adaptive **Vector**
-> Drawable (`res/drawable/ic_launcher_*` + `res/mipmap-anydpi-v26/*.xml`) and the
-> workflows install Gradle 8.10.2 with `gradle/actions/setup-gradle@v5` before
-> calling `gradle …` directly.
+> Drawable (`res/drawable/ic_launcher_*` + `res/mipmap-anydpi-v26/*.xml`), and the
+> workflows install Gradle 8.10.2 with `gradle/actions/setup-gradle@v6` before
+> calling `gradle …` directly. The only PNGs in the repository are the marketing
+> assets under `store/` and `docs/assets/`, which never enter the APK.
 
 ### ABI splits
 
