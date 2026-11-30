@@ -5,25 +5,32 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.ripple
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 
-/** Clickable with the standard MD3 ripple and no focus/semantics surprises. */
+/**
+ * Clickable with the standard MD3 ripple.
+ *
+ * These are `@Composable` extensions because they allocate an interaction source
+ * and a ripple indication — both only valid inside composition.
+ */
 fun Modifier.clickableNoRipple(onClick: () -> Unit): Modifier {
     return this.then(
         Modifier.clickable(
-            interactionSource = remember { MutableInteractionSource() },
+            interactionSource = MutableInteractionSource(),
             indication = null,
             onClick = onClick,
         ),
     )
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@Composable
 fun Modifier.rippleClickable(onClick: () -> Unit): Modifier {
+    val interactionSource = remember { MutableInteractionSource() }
     return this.then(
         Modifier.clickable(
-            interactionSource = remember { MutableInteractionSource() },
+            interactionSource = interactionSource,
             indication = ripple(),
             onClick = onClick,
         ),
@@ -31,14 +38,18 @@ fun Modifier.rippleClickable(onClick: () -> Unit): Modifier {
 }
 
 @OptIn(ExperimentalFoundationApi::class)
+@Composable
 fun Modifier.longPressClickable(
     onLongClick: () -> Unit,
     onClick: () -> Unit = {},
-): Modifier = this.then(
-    Modifier.combinedClickable(
-        interactionSource = remember { MutableInteractionSource() },
-        indication = ripple(),
-        onLongClick = onLongClick,
-        onClick = onClick,
-    ),
-)
+): Modifier {
+    val interactionSource = remember { MutableInteractionSource() }
+    return this.then(
+        Modifier.combinedClickable(
+            interactionSource = interactionSource,
+            indication = ripple(),
+            onLongClick = onLongClick,
+            onClick = onClick,
+        ),
+    )
+}

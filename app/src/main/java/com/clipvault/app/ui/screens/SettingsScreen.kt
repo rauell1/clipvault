@@ -73,6 +73,8 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
     var repoDraft by remember { mutableStateOf("") }
     var repoEditing by remember { mutableStateOf(false) }
     val settings = state.settings
+    // Hoisted: used both inside the scrolling column and by the dialogs below.
+    val updates = state.checkState
 
     LaunchedEffect(Unit) { viewModel.refreshInstallPermission() }
 
@@ -276,12 +278,11 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
         // ------------------------------------------------------------- Updates
         Spacer(Modifier.height(24.dp))
         SectionLabel(text = "Updates")
-        val checkState = state.checkState
-        if (checkState is UpdateCheckState.Available) {
+        if (updates is UpdateCheckState.Available) {
             Spacer(Modifier.height(10.dp))
             UpdateNoticeRow(
-                release = checkState.release,
-                currentVersion = checkState.currentVersion,
+                release = updates.release,
+                currentVersion = updates.currentVersion,
                 onOpen = viewModel::checkForAppUpdate,
             )
         }
@@ -289,18 +290,18 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
         SettingGroup {
             SettingRow(
                 title = "Check for updates",
-                subtitle = when (checkState) {
+                subtitle = when (updates) {
                     is UpdateCheckState.Checking -> "Contacting GitHub Releases…"
                     is UpdateCheckState.Latest -> "You are on the latest release"
-                    is UpdateCheckState.Failed -> checkState.message
-                    is UpdateCheckState.Available -> "Version ${checkState.release.version} is available"
+                    is UpdateCheckState.Failed -> updates.message
+                    is UpdateCheckState.Available -> "Version ${updates.release.version} is available"
                     else -> "Current version v${state.appVersion}"
                 },
                 leadingIcon = Icons.Rounded.SystemUpdate,
             ) {
                 MiniAction(
-                    label = if (checkState is UpdateCheckState.Checking) "Checking…" else "Check",
-                    loading = checkState is UpdateCheckState.Checking,
+                    label = if (updates is UpdateCheckState.Checking) "Checking…" else "Check",
+                    loading = updates is UpdateCheckState.Checking,
                     onClick = viewModel::checkForAppUpdate,
                 )
             }
@@ -366,18 +367,18 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                     )
                 }
             }
-            if (checkState is UpdateCheckState.Latest) {
+            if (updates is UpdateCheckState.Latest) {
                 Divider()
                 InlineNotice(
-                    text = "ClipVault is up to date (v${checkState.currentVersion}).",
+                    text = "ClipVault is up to date (v${updates.currentVersion}).",
                     tone = BannerTone.Success,
                     onDismiss = viewModel::dismissCheckState,
                 )
             }
-            if (checkState is UpdateCheckState.Failed) {
+            if (updates is UpdateCheckState.Failed) {
                 Divider()
                 InlineNotice(
-                    text = checkState.message,
+                    text = updates.message,
                     tone = BannerTone.Warning,
                     onDismiss = viewModel::dismissCheckState,
                 )
@@ -434,20 +435,20 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
         )
     }
 
-    if (checkState is UpdateCheckState.Available) {
+    if (updates is UpdateCheckState.Available) {
         val installState = state.installState
         UpdateDialog(
-            release = checkState.release,
-            currentVersion = checkState.currentVersion,
+            release = updates.release,
+            currentVersion = updates.currentVersion,
             downloadPercent = (installState as? InstallState.Downloading)?.percent,
             installReady = installState is InstallState.ReadyToInstall,
             failureMessage = (installState as? InstallState.Failed)?.message,
-            onDownload = { viewModel.downloadAndInstall(checkState.release) },
-            onInstall = { viewModel.downloadAndInstall(checkState.release) },
+            onDownload = { viewModel.downloadAndInstall(updates.release) },
+            onInstall = { viewModel.downloadAndInstall(updates.release) },
             onOpenReleasePage = {
                 runCatching {
                     context.startActivity(
-                        MediaIntents.openBrowser(context, checkState.release.pageUrl),
+                        MediaIntents.openBrowser(context, updates.release.pageUrl),
                     )
                 }
             },
