@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - "v*"
+  # Manual runs: Actions -> Release APK -> Run workflow (enter a version).
   workflow_dispatch:
     inputs:
       version:
