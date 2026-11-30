@@ -62,15 +62,39 @@ jobs:
       # `enablement: true` turns Pages on with "GitHub Actions" as the source the
       # first time this runs, so no manual Settings step is needed.
       - name: Configure Pages
+        id: pages
         uses: actions/configure-pages@v6
         with:
           enablement: true
+        continue-on-error: true
+
+      - name: Explain how to enable Pages
+        if: steps.pages.outcome == 'failure'
+        run: |
+          {
+            echo "## The site is built but Pages is not enabled"
+            echo ""
+            echo "The workflow token is not allowed to create a Pages site. One"
+            echo "person with admin rights needs to turn it on **once**:"
+            echo ""
+            echo "1. Open https://github.com/$GITHUB_REPOSITORY/settings/pages"
+            echo "2. **Build and deployment → Source: GitHub Actions**"
+            echo "3. Re-run this workflow (or push any change under \`docs/\`)"
+            echo ""
+            echo "Nothing else is required — the site is already in \`docs/\` and every"
+            echo "advertised download link has been verified against the published"
+            echo "release on this run."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=Pages not enabled::Enable Settings -> Pages -> Source: GitHub Actions, then re-run. docs/ is ready and all download links were verified."
+          exit 0
 
       - name: Upload site
+        if: steps.pages.outcome == 'success'
         uses: actions/upload-pages-artifact@v5
         with:
           path: docs
 
       - name: Deploy
         id: deployment
+        if: steps.pages.outcome == 'success'
         uses: actions/deploy-pages@v5

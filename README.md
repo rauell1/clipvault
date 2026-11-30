@@ -204,9 +204,14 @@ update (download → package-installer hand-off).
 external requests except the GitHub download links. It is published by
 `.github/workflows/pages.yml` to GitHub Pages.
 
-**One-time setup:** repository **Settings → Pages → Source: GitHub Actions**,
-then push anything under `docs/`. The site lands at
-`https://<owner>.github.io/clipvault/`.
+**One-time setup (30 seconds, needs admin):**
+repository **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+Then push anything under `docs/` (or run the *Pages* workflow manually). The site
+lands at `https://rauell1.github.io/clipvault/`.
+
+The Pages workflow token is not allowed to create the site itself, so until that
+toggle is flipped the deploy job stops after verifying the release and writes the
+instruction to its run summary. It never fails the build for this.
 
 The deploy job refuses to publish if the version advertised on the page has no
 matching GitHub Release, so the site cannot link to a build that does not exist.
