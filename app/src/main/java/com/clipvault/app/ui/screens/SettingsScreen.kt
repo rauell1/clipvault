@@ -54,6 +54,7 @@ import com.clipvault.app.data.model.AudioFormat
 import com.clipvault.app.data.model.VideoQuality
 import com.clipvault.app.data.prefs.EngineChannel
 import com.clipvault.app.data.prefs.PostDownloadAction
+import com.clipvault.app.data.prefs.ThemeMode
 import com.clipvault.app.engine.MediaIntents
 import com.clipvault.app.ui.components.BannerTone
 import com.clipvault.app.ui.components.MessageBanner
@@ -108,13 +109,34 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
             )
         }
 
+        // ---------------------------------------------------------- Appearance
+        Spacer(Modifier.height(24.dp))
+        SectionLabel(text = "Appearance")
+        SettingGroup {
+            SettingRow(
+                title = "Theme",
+                subtitle = "Light is the default; choose dark or follow your device",
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ThemeMode.entries.forEach { mode ->
+                        SelectablePill(
+                            label = mode.label,
+                            selected = settings.themeMode == mode,
+                            onClick = { viewModel.setThemeMode(mode) },
+                            leadingIcon = false,
+                        )
+                    }
+                }
+            }
+        }
+
         // ---------------------------------------------------------- Downloads
         Spacer(Modifier.height(24.dp))
         SectionLabel(text = "Downloads")
         SettingGroup {
             SettingRow(
                 title = "Default quality",
-                subtitle = "Applied when you do not pick a resolution",
+                subtitle = "720p uses less data and often finishes faster",
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(VideoQuality.AUTO, VideoQuality.P1080, VideoQuality.P720).forEach { quality ->
@@ -289,8 +311,8 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
             Divider()
             ToggleRow(
                 icon = Icons.Rounded.Public,
-                title = "aria2c multi-connection",
-                subtitle = "Faster on some hosts, less compatible on others",
+                title = "Faster downloads (aria2c)",
+                subtitle = "Use up to 8 connections; turn off for hosts that work better natively",
                 checked = settings.preferAria2,
                 onCheckedChange = viewModel::setPreferAria2,
             )
@@ -339,18 +361,28 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                 title = "Release repository",
                 subtitle = settings.githubSlug ?: "Set owner/repo to enable self-updates",
             ) {
-                MiniAction(
-                    label = if (repoEditing) "Save" else "Edit",
-                    onClick = {
-                        if (repoEditing) {
-                            viewModel.setGithubRepo(repoDraft)
-                            repoEditing = false
-                        } else {
-                            repoDraft = settings.githubSlug ?: ""
-                            repoEditing = true
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!settings.isDefaultGithubRepo) {
+                        MiniAction(
+                            label = "Reset",
+                            onClick = {
+                                repoEditing = false
+                                viewModel.resetGithubRepo()
+                            },
+                        )
+                    }
+                    MiniAction(
+                        label = if (repoEditing) "Save" else "Edit",
+                        onClick = {
+                            if (repoEditing) {
+                                if (viewModel.setGithubRepo(repoDraft)) repoEditing = false
+                            } else {
+                                repoDraft = settings.githubSlug ?: ""
+                                repoEditing = true
+                            }
                         }
-                    },
-                )
+                    )
+                }
             }
             if (repoEditing) {
                 Divider()

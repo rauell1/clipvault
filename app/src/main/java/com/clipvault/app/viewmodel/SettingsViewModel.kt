@@ -13,6 +13,7 @@ import com.clipvault.app.data.prefs.CookieStore
 import com.clipvault.app.data.prefs.EngineChannel
 import com.clipvault.app.data.prefs.PostDownloadAction
 import com.clipvault.app.data.prefs.SettingsStore
+import com.clipvault.app.data.prefs.ThemeMode
 import com.clipvault.app.engine.VideoEngine
 import com.clipvault.app.updater.GitHubReleaseUpdater
 import com.yausername.youtubedl_android.YoutubeDL
@@ -112,6 +113,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun setAudioFormat(format: AudioFormat) = launch { store.setAudioFormat(format) }
 
+    fun setThemeMode(mode: ThemeMode) = launch { store.setThemeMode(mode) }
+
     fun setWifiOnly(enabled: Boolean) = launch { store.setWifiOnly(enabled) }
 
     fun setPreferAria2(enabled: Boolean) = launch { store.setPreferAria2(enabled) }
@@ -126,15 +129,25 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun setUpdateEngineOnLaunch(enabled: Boolean) = launch { store.setUpdateEngineOnLaunch(enabled) }
 
-    fun setGithubRepo(slug: String) {
+    fun setGithubRepo(slug: String): Boolean {
         val trimmed = slug.trim()
-        if (!trimmed.contains('/')) {
-            _state.update { it.copy(message = "Use the form owner/repo") }
-            return
+        if (!GITHUB_REPO_SLUG.matches(trimmed)) {
+            _state.update { it.copy(message = "Use a valid owner/repo name") }
+            return false
         }
         launch {
             store.setGithubRepo(trimmed)
             _state.update { it.copy(message = "Update repository saved") }
+        }
+        return true
+    }
+
+    fun resetGithubRepo() {
+        launch {
+            store.resetGithubRepo()
+            _state.update {
+                it.copy(message = "Release repository reset to ${BuildConfig.GITHUB_OWNER}/${BuildConfig.GITHUB_REPO}")
+            }
         }
     }
 
@@ -274,5 +287,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     private fun launch(block: suspend () -> Unit) {
         viewModelScope.launch { block() }
+    }
+
+    private companion object {
+        val GITHUB_REPO_SLUG = Regex("[A-Za-z0-9-]+/[A-Za-z0-9_.-]+")
     }
 }
