@@ -1,0 +1,163 @@
+name: Release APK
+
+on:
+  push:
+    tags:
+      - "v*"
+  # Manual runs: Actions -> Release APK -> Run workflow (enter a version).
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to build (e.g. 1.0.1). Defaults to 1.0.0 for manual runs."
+        required: false
+        default: "1.0.0"
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build signed APKs and publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+          cache-read-only: false
+
+      # ---------------------------------------------------------------------
+      # Version: derived from the pushed tag (v1.2.3 -> 1.2.3) or the manual input
+      # ---------------------------------------------------------------------
+      - name: Resolve version
+        id: version
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="${{ github.event.inputs.version }}"
+            VERSION="${VERSION:-1.0.0}"
+          fi
+          # major*10000 + minor*100 + patch (robust for SemVer tags)
+          IFS='.' read -r MAJOR MINOR PATCH <<< "${VERSION%%-*}"
+          MAJOR=${MAJOR:-0}; MINOR=${MINOR:-0}; PATCH=${PATCH:-0}
+          VERSION_CODE=$((MAJOR * 10000 + MINOR * 100 + PATCH))
+          echo "name=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "Resolved version $VERSION ($VERSION_CODE)"
+
+      - name: Derive repository slug
+        id: slug
+        run: |
+          echo "owner=${GITHUB_REPOSITORY%%/*}" >> "$GITHUB_OUTPUT"
+          echo "repo=${GITHUB_REPOSITORY##*/}" >> "$GITHUB_OUTPUT"
+
+      # ---------------------------------------------------------------------
+      # Optional signing. If the secrets are configured the APK is signed with
+      # the permanent ClipVault key, so OTA updates install over the old build.
+      # ---------------------------------------------------------------------
+      - name: Decode signing keystore
+        id: keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [[ -z "${KEYSTORE_BASE64}" ]]; then
+            echo "::warning title=Unsigned release::KEYSTORE_BASE64 is not set. The release will be signed with the debug key and cannot update an existing install. See README → Signing."
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          printf '%s' "${KEYSTORE_BASE64}" | base64 --decode > "${RUNNER_TEMP}/clipvault.jks"
+          echo "available=true" >> "$GITHUB_OUTPUT"
+
+      - name: Assemble release
+        env:
+          KEYSTORE_PATH: ${{ steps.keystore.outputs.available == 'true' && format('{0}/clipvault.jks', runner.temp) || '' }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          gradle --no-daemon --stacktrace \
+            -PgithubOwner="${{ steps.slug.outputs.owner }}" \
+            -PgithubRepo="${{ steps.slug.outputs.repo }}" \
+            -PversionName="${{ steps.version.outputs.name }}" \
+            -PversionCode="${{ steps.version.outputs.code }}" \
+            :app:assembleRelease
+
+      - name: Verify signing
+        if: always()
+        env:
+          KEYSTORE_AVAILABLE: ${{ steps.keystore.outputs.available }}
+        run: |
+          APK_DIR=app/build/outputs/apk/release
+          ls -la "$APK_DIR"
+          for apk in "$APK_DIR"/*.apk; do
+            echo "--- $apk"
+            # aapt2 lives inside the Android SDK that AGP already installed
+            APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+            if [[ -n "$APKSIGNER" ]]; then
+              "$APKSIGNER" verify --print-certs "$apk" | head -3 || true
+            fi
+          done
+          if [[ "$KEYSTORE_AVAILABLE" != "true" ]]; then
+            echo "::notice title=Debug-signed build::No keystore secrets found, so this APK uses the debug signing key."
+          fi
+
+      - name: Prepare release assets
+        id: assets
+        run: |
+          VERSION="${{ steps.version.outputs.name }}"
+          mkdir -p dist
+          for apk in app/build/outputs/apk/release/*.apk; do
+            base=$(basename "$apk" .apk)            # e.g. app-arm64-v8a-release
+            abi="universal"
+            case "$base" in
+              *arm64-v8a*)     abi="arm64-v8a" ;;
+              *armeabi-v7a*)   abi="armeabi-v7a" ;;
+              *universal*)     abi="universal" ;;
+            esac
+            cp "$apk" "dist/ClipVault-${VERSION}-${abi}.apk"
+          done
+          ( cd dist && sha256sum ./*.apk > SHA256SUMS.txt && cat SHA256SUMS.txt )
+          ls -la dist
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('v{0}', steps.version.outputs.name) }}
+          name: ClipVault ${{ steps.version.outputs.name }}
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          body: |
+            **ClipVault ${{ steps.version.outputs.name }}** — 100% on-device video & audio downloader.
+
+            ### Install
+            1. Download **ClipVault-${{ steps.version.outputs.name }}-arm64-v8a.apk** (most phones).
+            2. If your device is 32-bit only, use **ClipVault-${{ steps.version.outputs.name }}-universal.apk**.
+            3. Verify your download against `SHA256SUMS.txt` if you like.
+
+            Existing installs will be offered this update automatically via **Settings → Check for updates**
+            (or on launch when "Check on launch" is enabled).
+
+            ### Notes
+            - Everything runs on your device. No backend, no account, no telemetry.
+            - Only download content you own or are licensed to download.
+          files: |
+            dist/*.apk
+            dist/SHA256SUMS.txt
