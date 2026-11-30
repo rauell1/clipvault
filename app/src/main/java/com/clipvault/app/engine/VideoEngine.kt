@@ -258,6 +258,7 @@ class VideoEngine(private val context: Context) {
                 addOption("--socket-timeout", "20")
                 addOption("--retries", "3")
                 addOption("--fragment-retries", "5")
+                addOption("--concurrent-fragments", "4")
                 addCommonOptions(settings)
 
                 when (request.kind) {

@@ -22,6 +22,11 @@ download from YouTube. ClipVault ships from GitHub Releases and nothing else.
   <img alt="License GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0--only-6C5CFF?style=flat-square">
 </p>
 
+<p align="center">
+  <a href="https://rauell1.github.io/clipvault/"><strong>Visit the live website</strong></a>
+  · <a href="https://github.com/rauell1/clipvault/releases">Browse all APK versions</a>
+</p>
+
 ---
 
 ## What it is
@@ -80,7 +85,8 @@ sideloading from a single, public, auditable source with checksums.
   or master channel without shipping a new APK.
 - **App self-update** straight from GitHub Releases with a SemVer comparison and a
   signer check that explains *why* an APK cannot be installed over the current one.
-- **Dark, minimal Material 3** UI (`#09090B` canvas, `#141418` cards, `#6C5CFF` accent).
+- **Light-first Material 3** UI with light, dark and system themes.
+- **Faster downloads** with aria2c multi-connection transfers and concurrent media fragments.
 
 ---
 
@@ -202,11 +208,11 @@ update (download → package-installer hand-off).
 
 `docs/index.html` is a single self-contained page — no build step, no framework, no
 external requests except the GitHub download links. It is published by
-`.github/workflows/pages.yml` to GitHub Pages.
+`.github/workflows/pages.yml` to [the live ClipVault website](https://rauell1.github.io/clipvault/).
 
 **One-time setup:** repository **Settings → Pages → Source: GitHub Actions**,
-then push anything under `docs/`. The site lands at
-`https://<owner>.github.io/clipvault/`.
+then push anything under `docs/`. The site lists the available APKs for every
+published version and links to the complete [GitHub Releases archive](https://github.com/rauell1/clipvault/releases).
 
 The deploy job refuses to publish if the version advertised on the page has no
 matching GitHub Release, so the site cannot link to a build that does not exist.

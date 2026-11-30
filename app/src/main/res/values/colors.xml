@@ -1,13 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!--
-      ClipVault palette — minimalist dark.
-      #09090B canvas · #141418 cards · #6C5CFF accent (indigo) · #E5E5EA text
-    -->
-    <color name="clipvault_bg">#FF09090B</color>
-    <color name="clipvault_surface">#FF141418</color>
-    <color name="clipvault_surface_high">#FF1C1C22</color>
-    <color name="clipvault_outline">#FF2A2A33</color>
+    <!-- Light-first startup palette; the selected Compose theme takes over after launch. -->
+    <color name="clipvault_bg">#FFF7F7FA</color>
+    <color name="clipvault_surface">#FFFFFFFF</color>
+    <color name="clipvault_surface_high">#FFF0EFF5</color>
+    <color name="clipvault_outline">#FFD4D2DE</color>
     <color name="clipvault_primary">#FF6C5CFF</color>
     <color name="clipvault_primary_dim">#FF4B3FD1</color>
     <color name="clipvault_on_primary">#FFFFFFFF</color>
