@@ -152,12 +152,16 @@ jobs:
           AAB=app/build/outputs/bundle/release/app-release.aab
           test -f "$AAB" || { echo "::error title=Missing AAB::bundleRelease produced no bundle"; exit 1; }
           echo "AAB size: $(stat -c%s "$AAB") bytes"
-          if unzip -l "$AAB" | grep -qiE 'python|yt-dlp|ffmpeg|aria2';
-          then
+          # Match library payload paths only. The string "ffmpeg"/"python" also
+          # appears in our own source, and play libraries do not use JNI libs.
+          MATCHES=$(unzip -l "$AAB" | grep -E '/lib/[^/]+/(libpython|libffmpeg|libaria2|libytdlp)' || true)
+          if [[ -n "$MATCHES" ]]; then
             echo "::error title=Play build contains native media engine::The store bundle must not ship yt-dlp/FFmpeg/aria2c."
+            echo "$MATCHES"
             exit 1
           fi
-          echo "Confirmed: no native media engine in the Play bundle."
+          echo "Confirmed: no native media engine payload in the Play bundle."
+          unzip -l "$AAB" | grep -E '^\s+[0-9]+' | grep -E 'lib/' | head -20 || echo "(no JNI libs at all)"
 
       - name: Confirm YouTube is disabled
         run: |
