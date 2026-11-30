@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      ClipVault palette — minimalist dark.
+      #09090B canvas · #141418 cards · #6C5CFF accent (indigo) · #E5E5EA text
+    -->
+    <color name="clipvault_bg">#FF09090B</color>
+    <color name="clipvault_surface">#FF141418</color>
+    <color name="clipvault_surface_high">#FF1C1C22</color>
+    <color name="clipvault_outline">#FF2A2A33</color>
+    <color name="clipvault_primary">#FF6C5CFF</color>
+    <color name="clipvault_primary_dim">#FF4B3FD1</color>
+    <color name="clipvault_on_primary">#FFFFFFFF</color>
+    <color name="clipvault_text">#FFF2F2F7</color>
+    <color name="clipvault_text_muted">#FF9A9AA8</color>
+    <color name="clipvault_error">#FFFF6B6B</color>
+    <color name="clipvault_success">#FF4ADE80</color>
+    <color name="clipvault_warning">#FFFBBF24</color>
+
+    <color name="platform_x">#FFFFFFFF</color>
+    <color name="platform_instagram">#FFFF4D8B</color>
+    <color name="platform_tiktok">#FF25F4EE</color>
+    <color name="platform_linkedin">#FF0A66C2</color>
+    <color name="platform_youtube">#FFFF0033</color>
+    <color name="platform_unknown">#FF9A9AA8</color>
+</resources>

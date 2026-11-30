@@ -1,0 +1,278 @@
+package com.clipvault.app.viewmodel
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.clipvault.app.BuildConfig
+import com.clipvault.app.ClipVaultApp
+import com.clipvault.app.data.model.AudioFormat
+import com.clipvault.app.data.model.ReleaseInfo
+import com.clipvault.app.data.model.VideoQuality
+import com.clipvault.app.data.prefs.AppSettings
+import com.clipvault.app.data.prefs.CookieStore
+import com.clipvault.app.data.prefs.EngineChannel
+import com.clipvault.app.data.prefs.PostDownloadAction
+import com.clipvault.app.data.prefs.SettingsStore
+import com.clipvault.app.engine.VideoEngine
+import com.clipvault.app.updater.GitHubReleaseUpdater
+import com.yausername.youtubedl_android.YoutubeDL
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.io.File
+
+data class SettingsUiState(
+    val settings: AppSettings = AppSettings(),
+    val engineVersion: String = "—",
+    val engineUpdateState: EngineUpdateState = EngineUpdateState.Idle,
+    val cookieEditorOpen: Boolean = false,
+    val cookieDraft: String = "",
+    val message: String? = null,
+    val appVersion: String = BuildConfig.VERSION_NAME,
+    val checkState: UpdateCheckState = UpdateCheckState.Idle,
+    val updatePermissionGranted: Boolean = true,
+    val installState: InstallState = InstallState.Idle,
+)
+
+sealed interface EngineUpdateState {
+    data object Idle : EngineUpdateState
+    data object Working : EngineUpdateState
+    data class Done(val alreadyLatest: Boolean) : EngineUpdateState
+    data class Failed(val message: String) : EngineUpdateState
+}
+
+sealed interface UpdateCheckState {
+    data object Idle : UpdateCheckState
+    data object Checking : UpdateCheckState
+    data class Available(val release: ReleaseInfo, val currentVersion: String) : UpdateCheckState
+    data class Latest(val currentVersion: String) : UpdateCheckState
+    data class Failed(val message: String) : UpdateCheckState
+}
+
+sealed interface InstallState {
+    data object Idle : InstallState
+    data class Downloading(val percent: Int) : InstallState
+    data object ReadyToInstall : InstallState
+    data class Failed(val message: String) : InstallState
+}
+
+class SettingsViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val app = application as ClipVaultApp
+    private val store = SettingsStore(application)
+    private val engine = VideoEngine.get(application)
+    private val updater = GitHubReleaseUpdater(application)
+
+    private val _state = MutableStateFlow(SettingsUiState())
+    val state: StateFlow<SettingsUiState> = _state.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            store.settings.collect { settings ->
+                _state.update { it.copy(settings = settings) }
+            }
+        }
+        refreshEngineVersion()
+        collectLaunchUpdate()
+    }
+
+    /** Promotes a launch-time update check into the same dialog the manual check uses. */
+    private fun collectLaunchUpdate() {
+        viewModelScope.launch {
+            app.pendingLaunchUpdate.collect { release ->
+                if (release == null) return@collect
+                val current = _state.value.checkState
+                if (current is UpdateCheckState.Available) return@collect
+                _state.update { state ->
+                    state.copy(
+                        checkState = UpdateCheckState.Available(
+                            release = release,
+                            currentVersion = updater.currentVersionName(),
+                        ),
+                    )
+                }
+                app.consumeLaunchUpdate()
+            }
+        }
+    }
+
+    fun refreshEngineVersion() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val version = runCatching { engine.engineVersion() }.getOrDefault("bundled")
+            _state.update { it.copy(engineVersion = version) }
+        }
+    }
+
+    // --- Simple preference setters ----------------------------------------
+
+    fun setDefaultQuality(quality: VideoQuality) = launch { store.setDefaultQuality(quality) }
+
+    fun setAudioFormat(format: AudioFormat) = launch { store.setAudioFormat(format) }
+
+    fun setWifiOnly(enabled: Boolean) = launch { store.setWifiOnly(enabled) }
+
+    fun setPreferAria2(enabled: Boolean) = launch { store.setPreferAria2(enabled) }
+
+    fun setRateLimit(kbps: Int) = launch { store.setRateLimit(kbps) }
+
+    fun setEngineChannel(channel: EngineChannel) = launch { store.setEngineChannel(channel) }
+
+    fun setAutoCheckUpdates(enabled: Boolean) = launch { store.setAutoCheckUpdates(enabled) }
+
+    fun setPostDownloadAction(action: PostDownloadAction) = launch { store.setPostDownloadAction(action) }
+
+    fun setUpdateEngineOnLaunch(enabled: Boolean) = launch { store.setUpdateEngineOnLaunch(enabled) }
+
+    fun setGithubRepo(slug: String) {
+        val trimmed = slug.trim()
+        if (!trimmed.contains('/')) {
+            _state.update { it.copy(message = "Use the form owner/repo") }
+            return
+        }
+        launch {
+            store.setGithubRepo(trimmed)
+            _state.update { it.copy(message = "Update repository saved") }
+        }
+    }
+
+    fun clearMessage() = _state.update { it.copy(message = null) }
+
+    // --- Cookies ------------------------------------------------------------
+
+    fun openCookieEditor() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val existing = CookieStore.read(getApplication()) ?: ""
+            _state.update { it.copy(cookieEditorOpen = true, cookieDraft = existing) }
+        }
+    }
+
+    fun updateCookieDraft(text: String) = _state.update { it.copy(cookieDraft = text) }
+
+    fun closeCookieEditor() = _state.update { it.copy(cookieEditorOpen = false) }
+
+    fun saveCookies() {
+        val draft = _state.value.cookieDraft.trim()
+        viewModelScope.launch(Dispatchers.IO) {
+            store.setCookies(draft)
+            _state.update {
+                it.copy(
+                    cookieEditorOpen = false,
+                    message = if (draft.isBlank()) "Cookies cleared" else "Cookies saved",
+                )
+            }
+        }
+    }
+
+    fun clearCookies() {
+        viewModelScope.launch(Dispatchers.IO) {
+            store.clearCookies()
+            CookieStore.clear(getApplication())
+            _state.update { it.copy(cookieEditorOpen = false, message = "Cookies cleared") }
+        }
+    }
+
+    // --- Engine -------------------------------------------------------------
+
+    fun updateEngine() {
+        if (_state.value.engineUpdateState is EngineUpdateState.Working) return
+        _state.update { it.copy(engineUpdateState = EngineUpdateState.Working) }
+        viewModelScope.launch(Dispatchers.IO) {
+            val channel = _state.value.settings.ytdlpChannel
+            engine.updateEngine(channel)
+                .onSuccess { status ->
+                    store.markEngineUpdateCheck()
+                    refreshEngineVersion()
+                    _state.update { current ->
+                        current.copy(
+                            engineUpdateState = EngineUpdateState.Done(
+                                alreadyLatest = status == YoutubeDL.UpdateStatus.ALREADY_UP_TO_DATE,
+                            ),
+                        )
+                    }
+                }
+                .onFailure { throwable ->
+                    _state.update { current ->
+                        current.copy(
+                            engineUpdateState = EngineUpdateState.Failed(
+                                throwable.message ?: "Could not update the engine.",
+                            ),
+                        )
+                    }
+                }
+        }
+    }
+
+    fun dismissEngineUpdateState() =
+        _state.update { it.copy(engineUpdateState = EngineUpdateState.Idle) }
+
+    // --- App update ---------------------------------------------------------
+
+    fun checkForAppUpdate() {
+        val settings = _state.value.settings
+        val slug = settings.githubSlug
+        if (slug == null) {
+            _state.update {
+                it.copy(
+                    checkState = UpdateCheckState.Failed(
+                        "Set the update repository below (owner/repo) to enable self-updates.",
+                    ),
+                )
+            }
+            return
+        }
+        if (_state.value.checkState is UpdateCheckState.Checking) return
+        _state.update { it.copy(checkState = UpdateCheckState.Checking) }
+        viewModelScope.launch(Dispatchers.IO) {
+            val owner = settings.githubOwner.trim()
+            val repo = settings.githubRepo.trim()
+            val result = updater.checkForUpdate(owner, repo)
+            _state.update {
+                it.copy(
+                    checkState = when {
+                        result.error != null -> UpdateCheckState.Failed(result.error)
+                        result.updateAvailable && result.release != null ->
+                            UpdateCheckState.Available(result.release, result.currentVersion)
+                        else -> UpdateCheckState.Latest(result.currentVersion)
+                    },
+                )
+            }
+        }
+    }
+
+    fun dismissCheckState() = _state.update { it.copy(checkState = UpdateCheckState.Idle) }
+
+    fun downloadAndInstall(release: ReleaseInfo) {
+        if (_state.value.installState is InstallState.Downloading) return
+        if (!updater.canRequestPackageInstalls()) {
+            updater.openInstallPermissionSettings()
+            _state.update { it.copy(updatePermissionGranted = false) }
+            return
+        }
+        _state.update { it.copy(installState = InstallState.Downloading(0)) }
+        viewModelScope.launch(Dispatchers.IO) {
+            updater.downloadApk(release) { percent, _, _ ->
+                _state.update { it.copy(installState = InstallState.Downloading(percent)) }
+            }.onSuccess { file: File ->
+                _state.update { it.copy(installState = InstallState.ReadyToInstall) }
+                updater.install(file)
+            }.onFailure { throwable ->
+                _state.update {
+                    it.copy(installState = InstallState.Failed(throwable.message ?: "Download failed."))
+                }
+            }
+        }
+    }
+
+    fun dismissInstallState() = _state.update { it.copy(installState = InstallState.Idle) }
+
+    fun refreshInstallPermission() {
+        _state.update { it.copy(updatePermissionGranted = updater.canRequestPackageInstalls()) }
+    }
+
+    private fun launch(block: suspend () -> Unit) {
+        viewModelScope.launch { block() }
+    }
+}

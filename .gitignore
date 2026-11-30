@@ -1,0 +1,45 @@
+# Gradle
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+# Android / IntelliJ
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+local.properties
+.cxx/
+captures/
+.externalNativeBuild/
+output.json
+app/release/
+app/debug/
+
+# Signing material — NEVER commit
+*.jks
+*.keystore
+keystore.properties
+clipvault.jks
+keystore-base64.txt
+
+# Kotlin
+.kotlin/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs / tooling
+*.log
+node_modules/
+.venv/
+__pycache__/

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and below: back up settings + history, never cookies or keystores -->
+<full-backup-content>
+    <include
+        domain="database"
+        path="clipvault.db" />
+    <exclude
+        domain="sharedpref"
+        path="cookies.xml" />
+    <exclude
+        domain="file"
+        path="cookies.txt" />
+</full-backup-content>
