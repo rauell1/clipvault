@@ -271,6 +271,12 @@ class DownloadService : Service() {
             throw cancellation
         } catch (throwable: Throwable) {
             Log.e(TAG, "Download failed", throwable)
+            com.clipvault.app.diagnostics.Diagnostics.record(
+                this,
+                "download",
+                throwable,
+                "platform=${request.platform} kind=${request.kind} url=${request.webpageUrl}",
+            )
             val userFacing = (throwable as? VideoEngine.EngineException)?.userFacing
                 ?: ErrorMapper.map(throwable, request.platformEnum)
             fail(itemId, userFacing, request)

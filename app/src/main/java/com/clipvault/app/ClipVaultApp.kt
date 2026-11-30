@@ -3,6 +3,7 @@ package com.clipvault.app
 import android.app.Application
 import android.util.Log
 import com.clipvault.app.data.model.ReleaseInfo
+import com.clipvault.app.diagnostics.Diagnostics
 import com.clipvault.app.data.prefs.SettingsStore
 import com.clipvault.app.engine.MediaSaver
 import com.clipvault.app.engine.VideoEngine
@@ -54,6 +55,8 @@ class ClipVaultApp : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        // First: capture crashes before anything else can throw.
+        Diagnostics.install(this)
         settingsStore = SettingsStore(this)
 
         NotificationHelper.ensureChannels(this)
@@ -66,6 +69,7 @@ class ClipVaultApp : Application() {
                 engineReady = result.isSuccess
                 engineBootError = result.exceptionOrNull()?.let { throwable ->
                     Log.e(TAG, "Engine boot failed", throwable)
+                    Diagnostics.record(this@ClipVaultApp, "engine-boot", throwable)
                     throwable.message ?: throwable::class.java.simpleName
                 }
                 if (result.isSuccess) {
@@ -77,8 +81,17 @@ class ClipVaultApp : Application() {
             }
         }
 
+        applicationScope.launch { restoreQuickCapture() }
         applicationScope.launch { housekeeping() }
         applicationScope.launch { checkForAppUpdateOnLaunch() }
+    }
+
+    /** The capture bubble does not auto-start after a reboot or an update. */
+    private suspend fun restoreQuickCapture() {
+        val settings = runCatching { settingsStore.settings.first() }.getOrNull() ?: return
+        if (!settings.quickCaptureEnabled) return
+        if (!com.clipvault.app.service.QuickCaptureService.canDrawOverlays(this)) return
+        runCatching { com.clipvault.app.service.QuickCaptureService.start(this) }
     }
 
     private suspend fun maybeUpdateEngineOnLaunch(engine: VideoEngine) {

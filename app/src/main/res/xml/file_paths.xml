@@ -17,6 +17,10 @@
     <cache-path
         name="clipvault_work"
         path="clipvault-work/" />
+    <!-- Diagnostics.share(): cache/diagnostics/clipvault-report.txt -->
+    <cache-path
+        name="diagnostics"
+        path="diagnostics/" />
     <!-- MediaIntents fallback: cache/shared/ copies of file:// media -->
     <cache-path
         name="shared"

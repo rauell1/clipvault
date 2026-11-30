@@ -115,6 +115,16 @@
     <string name="msg_copied">Copied to clipboard</string>
     <string name="msg_link_detected">Link from %1$s detected</string>
 
+    <!-- Share intake -->
+    <string name="share_no_link">That share contained no link ClipVault can open. Copy the video link and paste it instead.</string>
+
+    <!-- Quick capture (draw over other apps) -->
+    <string name="capture_channel_name">Quick capture</string>
+    <string name="capture_channel_description">The floating button that grabs a copied link</string>
+    <string name="capture_hint">Copy a video link, then tap here. ClipVault grabs whatever is on your clipboard.</string>
+    <string name="capture_button_description">Grab copied link</string>
+    <string name="capture_empty">Nothing downloadable is on your clipboard.</string>
+
     <!-- Shortcuts -->
     <string name="shortcut_paste">Paste link</string>
     <string name="shortcut_paste_long">Open ClipVault and paste from clipboard</string>

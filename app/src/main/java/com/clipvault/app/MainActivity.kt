@@ -11,6 +11,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import com.clipvault.app.engine.UrlParser
 import com.clipvault.app.ui.ClipVaultRoot
 import com.clipvault.app.ui.theme.ClipVaultTheme
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -84,6 +85,27 @@ class MainActivity : ComponentActivity() {
         handleIntent(intent)
     }
 
+    /**
+     * Pulls the most useful string out of a share payload.
+     *
+     * Apps are inconsistent: browsers send EXTRA_TEXT, YouTube Music sends
+     * EXTRA_TEXT plus a URL in EXTRA_SUBJECT, some send Spanned HTML, and a few
+     * share the media Uri instead. EXTRA_STREAM is a content:// Uri for a local
+     * file, which yt-dlp cannot fetch, so it is deliberately *not* used as a
+     * download source — only as a last-resort identifier for its display name.
+     */
+    private fun extractSharedText(intent: Intent): String? {
+        val candidates = buildList {
+            intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.let(::add)
+            intent.getStringExtra(Intent.EXTRA_SUBJECT)?.let(::add)
+            intent.getStringExtra(Intent.EXTRA_TEXT)?.let(::add)
+        }
+        return candidates.firstOrNull { candidate ->
+            // A usable payload must contain something link-shaped.
+            UrlParser.extract(candidate) != null
+        } ?: candidates.firstOrNull { it.isNotBlank() }
+    }
+
     private fun handleIntent(intent: Intent?) {
         if (intent == null) return
         if (intent.getBooleanExtra(EXTRA_SHORTCUT_PASTE, false)) {
@@ -94,12 +116,13 @@ class MainActivity : ComponentActivity() {
 
         when (intent.action) {
             Intent.ACTION_SEND -> {
-                val shared = intent.getStringExtra(Intent.EXTRA_TEXT)
-                    ?: intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
-                    ?: intent.getStringExtra(Intent.EXTRA_STREAM)
+                val shared = extractSharedText(intent)
                 if (!shared.isNullOrBlank()) {
                     _sharedText.value = shared
                     _startTab.value = TAB_DOWNLOAD
+                } else {
+                    // Nothing usable: say so instead of opening a blank screen.
+                    Toast.makeText(this, R.string.share_no_link, Toast.LENGTH_LONG).show()
                 }
                 // Do not re-consume the same payload on the next onResume().
                 intent.action = ACTION_CONSUMED

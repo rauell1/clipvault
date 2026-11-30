@@ -29,7 +29,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Link
@@ -104,8 +103,8 @@ fun DownloadScreen(viewModel: DownloadViewModel) {
 
         HeadlineTitle(
             eyebrow = "CLIPVAULT",
-            title = "Save any video.\nOn your device.",
-            subtitle = "X, Instagram, TikTok, LinkedIn and YouTube. Nothing leaves your phone.",
+            title = "Paste a link.\nGet the file.",
+            subtitle = "X, Instagram, TikTok, LinkedIn and YouTube — saved straight to your gallery.",
         )
 
         Spacer(Modifier.height(22.dp))
@@ -457,7 +456,7 @@ private fun DownloadButton(
         ),
     ) {
         Icon(
-            imageVector = if (kind == MediaKind.AUDIO) Icons.Rounded.Download else Icons.Rounded.ArrowForward,
+            imageVector = Icons.Rounded.Download,
             contentDescription = null,
             modifier = Modifier.size(19.dp),
         )
@@ -466,6 +465,12 @@ private fun DownloadButton(
             text = if (kind == MediaKind.AUDIO) "Download audio" else "Download video",
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(Modifier.weight(1f))
+        Text(
+            text = "to Gallery",
+            style = MaterialTheme.typography.labelMedium,
+            color = ClipVaultColors.OnPrimary.copy(alpha = 0.72f),
         )
     }
 }
