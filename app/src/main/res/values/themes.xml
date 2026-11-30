@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+
+    <!--
+      Base application theme. Compose draws everything, so this only needs to
+      set the window background and remove the ActionBar to avoid a white flash
+      before the first frame.
+    -->
+    <style name="Theme.ClipVault" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/clipvault_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:colorAccent">@color/clipvault_primary</item>
+        <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="o_mr1">shortEdges</item>
+    </style>
+
+    <!-- Splash theme shown for the split second before Compose takes over -->
+    <style name="Theme.ClipVault.Splash" parent="Theme.ClipVault">
+        <item name="android:windowBackground">@color/clipvault_bg</item>
+        <item name="android:windowDisablePreview">true</item>
+    </style>
+
+</resources>

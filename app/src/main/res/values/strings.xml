@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string name="app_name">ClipVault</string>
+
+    <!-- Navigation -->
+    <string name="nav_download">Download</string>
+    <string name="nav_history">History</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Download screen -->
+    <string name="download_headline">Save any video.\nOn your device.</string>
+    <string name="download_subheadline">Paste a link from X, Instagram, TikTok, LinkedIn or YouTube. ClipVault extracts and saves it locally — nothing leaves your phone.</string>
+    <string name="download_url_hint">Paste a video link…</string>
+    <string name="action_fetch">Fetch</string>
+    <string name="action_paste">Paste</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_download">Download</string>
+    <string name="action_download_audio">Download audio</string>
+    <string name="action_open_file">Open</string>
+    <string name="action_share">Share</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_open_settings">Open settings</string>
+    <string name="action_check_updates">Check for updates</string>
+    <string name="action_update_now">Update now</string>
+    <string name="action_later">Later</string>
+    <string name="action_install">Install</string>
+    <string name="action_dismiss">Dismiss</string>
+
+    <string name="label_supported_platforms">Supported platforms</string>
+    <string name="label_quality">Quality</string>
+    <string name="label_audio_only">Audio only</string>
+    <string name="label_eta">ETA</string>
+    <string name="label_unknown_duration">Live / unknown length</string>
+    <string name="label_engine">Engine</string>
+    <string name="label_ready">Ready</string>
+
+    <!-- History -->
+    <string name="history_empty_title">Nothing saved yet</string>
+    <string name="history_empty_body">Downloads you complete will appear here with a link back to the original post.</string>
+    <string name="history_filter_all">All</string>
+    <string name="history_clear_all">Clear all</string>
+    <string name="history_cleared">History cleared</string>
+    <string name="history_delete_confirm_title">Delete entry?</string>
+    <string name="history_delete_confirm_body">This only removes the entry from ClipVault. The media file on your device is not touched.</string>
+
+    <!-- Settings -->
+    <string name="settings_section_downloads">Downloads</string>
+    <string name="settings_section_engine">Media engine</string>
+    <string name="settings_section_privacy">Privacy &amp; network</string>
+    <string name="settings_section_updates">Updates</string>
+    <string name="settings_section_about">About</string>
+
+    <string name="settings_default_quality">Default quality</string>
+    <string name="settings_default_quality_desc">Used when a link does not expose a single best format.</string>
+    <string name="settings_audio_format">Audio format</string>
+    <string name="settings_audio_format_desc">Container used when downloading audio only.</string>
+    <string name="settings_wifi_only">Wi-Fi only</string>
+    <string name="settings_wifi_only_desc">Block new downloads on mobile data.</string>
+    <string name="settings_save_dir">Save location</string>
+    <string name="settings_save_dir_desc">Movies/ClipVault and Music/ClipVault via MediaStore.</string>
+
+    <string name="settings_ytdlp_channel">yt-dlp channel</string>
+    <string name="settings_ytdlp_channel_desc">Nightly / master builds are more up to date when a site changes its API.</string>
+    <string name="settings_ytdlp_version">Bundled yt-dlp</string>
+    <string name="settings_update_engine">Update engine</string>
+    <string name="settings_update_engine_desc">Fetch the newest yt-dlp binary from GitHub.</string>
+    <string name="settings_engine_updating">Updating engine…</string>
+    <string name="settings_engine_updated">Engine updated</string>
+    <string name="settings_engine_up_to_date">Engine already up to date</string>
+
+    <string name="settings_cookies">Cookie import</string>
+    <string name="settings_cookies_desc">Paste a Netscape-format cookies.txt (exported from your browser) to unlock private or age-restricted posts. Stored only in this app\'s private storage.</string>
+    <string name="settings_cookies_saved">Cookies saved</string>
+    <string name="settings_cookies_cleared">Cookies cleared</string>
+    <string name="settings_aria2">aria2c multi-connection</string>
+    <string name="settings_aria2_desc">Faster on some hosts, less compatible on others.</string>
+    <string name="settings_rate_limit">Rate limit</string>
+    <string name="settings_rate_limit_desc">Cap the download speed in KB/s. 0 disables the limit.</string>
+
+    <string name="settings_github_repo">Update repository</string>
+    <string name="settings_github_repo_desc">owner/repo that hosts ClipVault releases.</string>
+    <string name="settings_auto_check">Check on launch</string>
+    <string name="settings_auto_check_desc">Ask GitHub Releases whether a newer ClipVault exists at startup.</string>
+    <string name="settings_update_available">ClipVault %1$s is available</string>
+    <string name="settings_up_to_date">ClipVault is up to date</string>
+
+    <string name="settings_version">Version</string>
+    <string name="settings_engine_version">yt-dlp</string>
+    <string name="settings_license">License</string>
+    <string name="settings_license_desc">ClipVault bundles GPL-3.0 software (yt-dlp, FFmpeg, aria2c).</string>
+    <string name="settings_about_body">ClipVault runs entirely on your device. There is no ClipVault server, no account and no telemetry. Downloads are performed by the bundled yt-dlp/FFmpeg engine, which contacts the source website directly. Only download content you have the right to save.</string>
+    <string name="settings_legal">Only download content you own or are licensed to download. Respect each platform\'s terms of service.</string>
+
+    <!-- Foreground service / notifications -->
+    <string name="channel_downloads">Downloads</string>
+    <string name="channel_downloads_desc">Progress for media downloads and engine updates</string>
+    <string name="notif_downloading">Downloading…</string>
+    <string name="notif_downloading_title">%1$s</string>
+    <string name="notif_progress">%1$d%% · %2$s</string>
+    <string name="notif_complete">Saved to %1$s</string>
+    <string name="notif_failed">Download failed</string>
+    <string name="notif_cancel">Cancel</string>
+
+    <!-- Misc / errors -->
+    <string name="error_no_url">Paste a link first.</string>
+    <string name="error_unsupported">ClipVault could not recognise that link. Supported: X, Instagram, TikTok, LinkedIn, YouTube.</string>
+    <string name="error_notifications">Allow notifications so ClipVault can keep downloads running in the background.</string>
+    <string name="error_install_permission">Allow ClipVault to install unknown apps to enable self-updates.</string>
+    <string name="error_network">No internet connection.</string>
+    <string name="error_engine">The media engine failed to start. Restart the app to retry.</string>
+    <string name="error_unknown">Something went wrong.</string>
+    <string name="msg_copied">Copied to clipboard</string>
+    <string name="msg_link_detected">Link from %1$s detected</string>
+
+    <!-- Shortcuts -->
+    <string name="shortcut_paste">Paste link</string>
+    <string name="shortcut_paste_long">Open ClipVault and paste from clipboard</string>
+
+</resources>

@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ClipVault launcher foreground: a rounded "vault" tile with a download arrow
+  cut into it. Everything stays inside the 66dp adaptive-icon safe zone.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Vault tile -->
+    <path
+        android:pathData="M33,26h42a11,11 0 0 1 11,11v34a11,11 0 0 1 -11,11h-42a11,11 0 0 1 -11,-11v-34a11,11 0 0 1 11,-11z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="30"
+                android:startY="24"
+                android:endX="80"
+                android:endY="84">
+                <item android:offset="0.0" android:color="#FF8B7CFF" />
+                <item android:offset="0.5" android:color="#FF6C5CFF" />
+                <item android:offset="1.0" android:color="#FF3F32C9" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Inner ring -->
+    <path
+        android:pathData="M54,40.5 m-20,0 a20,20 0 1,0 40,0 a20,20 0 1,0 -40,0"
+        android:strokeWidth="2.2"
+        android:strokeColor="#40FFFFFF"
+        android:fillColor="#00000000" />
+
+    <!-- Download arrow stem -->
+    <path
+        android:pathData="M54,36.5 L54,56"
+        android:strokeWidth="6"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round" />
+
+    <!-- Arrow head -->
+    <path
+        android:pathData="M45.5,50.5 L54,59 L62.5,50.5"
+        android:strokeWidth="6"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+
+    <!-- Vault base line -->
+    <path
+        android:pathData="M42,67.5 L66,67.5"
+        android:strokeWidth="6"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round" />
+
+    <!-- Small spark -->
+    <path
+        android:pathData="M76.5,31.5 m-2.6,0 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0"
+        android:fillColor="#CCFFE9A8" />
+</vector>

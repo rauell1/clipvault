@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  FileProvider paths.
+
+  updates/  : downloaded release APKs handed to the package installer
+  media/    : media that has been copied into app-private storage
+  work/     : yt-dlp scratch space before MediaStore export
+-->
+<paths>
+    <cache-path
+        name="updates"
+        path="updates/" />
+    <cache-path
+        name="work"
+        path="work/" />
+    <files-path
+        name="media"
+        path="media/" />
+    <files-path
+        name="shared"
+        path="shared/" />
+    <files-path
+        name="downloads"
+        path="clipvault-downloads/" />
+    <external-files-path
+        name="external_media"
+        path="media/" />
+    <external-files-path
+        name="external_root"
+        path="." />
+    <external-cache-path
+        name="external_cache"
+        path="." />
+</paths>
