@@ -2,6 +2,8 @@ package com.clipvault.app.updater
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -18,6 +20,7 @@ import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
 /**
@@ -176,11 +179,58 @@ class GitHubReleaseUpdater(private val context: Context) {
         }
     }
 
-    /** Launches the system package installer for a downloaded APK. */
+    /**
+     * Launches the system package installer for a downloaded APK.
+     *
+     * Before handing off we compare the APK's signing certificate with the one
+     * this build was signed with. Android would reject a mismatch anyway, but
+     * only with a generic "App not installed" dialog — this produces a message
+     * that actually tells the user what to do (download from the Releases page
+     * manually, or pick a build signed with the same key).
+     */
     fun install(apkFile: File): Result<Unit> = runCatching {
         require(apkFile.exists()) { "APK not found." }
+
+        val archive = context.packageManager.getPackageArchiveInfo(
+            apkFile.absolutePath,
+            PackageManager.GET_SIGNING_CERTIFICATES,
+        ) ?: error("This file is not a valid Android package.")
+
+        if (archive.packageName != context.packageName) {
+            error("This update belongs to a different app (${archive.packageName}).")
+        }
+
+        val archiveSigner = archive.firstSignerFingerprint()
+        val installedSigner = installedSignerFingerprint()
+        if (archiveSigner != null && installedSigner != null && archiveSigner != installedSigner) {
+            error(
+                "This update was signed with a different key than the installed app, so " +
+                    "Android cannot apply it in place. Download the APK from GitHub Releases " +
+                    "and install it manually (you may need to uninstall ClipVault first).",
+            )
+        }
+
         val intent = MediaIntents.installApk(context, apkFile)
         context.startActivity(intent)
+    }
+
+    private fun installedSignerFingerprint(): String? = runCatching {
+        context.packageManager
+            .getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+            .firstSignerFingerprint()
+    }.getOrNull()
+
+    private fun PackageInfo.firstSignerFingerprint(): String? {
+        val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            signingInfo?.apkContentsSigners
+        } else {
+            @Suppress("DEPRECATION")
+            this.signatures
+        } ?: return null
+        val first = signatures.firstOrNull() ?: return null
+        return MessageDigest.getInstance("SHA-256")
+            .digest(first.toByteArray())
+            .joinToString("") { "%02x".format(it) }
     }
 
     fun currentVersionName(): String =

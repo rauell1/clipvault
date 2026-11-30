@@ -85,8 +85,14 @@ class MediaSaver(private val context: Context) {
         val resolver = context.contentResolver
         val uri = try {
             resolver.insert(collection, values)
-        } catch (alreadyExists: IllegalStateException) {
-            throw MediaStoreConflict(alreadyExists)
+        } catch (failure: IllegalStateException) {
+            // MediaStore signals a duplicate display name with a very specific
+            // IllegalStateException. Anything else is a genuine failure and must
+            // not be retried 50 times.
+            val text = failure.message.orEmpty()
+            val isDuplicate = text.contains("unique file", ignoreCase = true) ||
+                text.contains("already exists", ignoreCase = true)
+            if (isDuplicate) throw MediaStoreConflict(failure) else throw failure
         } ?: error("MediaStore refused to create the destination entry.")
 
         try {
