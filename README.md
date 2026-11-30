@@ -188,9 +188,9 @@ git push origin v1.0.0
 
 The workflow builds, signs, and attaches to the GitHub Release:
 
-- `ClipVault-1.0.0-arm64-v8a.apk`
-- `ClipVault-1.0.0-armeabi-v7a.apk`
-- `ClipVault-1.0.0-universal.apk`
+- `ClipVault-<version>-arm64-v8a.apk`
+- `ClipVault-<version>-armeabi-v7a.apk`
+- `ClipVault-<version>-universal.apk`
 - `SHA256SUMS.txt`
 
 Build time is roughly 3–5 minutes on a cold cache.
