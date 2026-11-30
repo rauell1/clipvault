@@ -59,8 +59,12 @@ jobs:
           }
           echo "All advertised assets exist."
 
+      # `enablement: true` turns Pages on with "GitHub Actions" as the source the
+      # first time this runs, so no manual Settings step is needed.
       - name: Configure Pages
         uses: actions/configure-pages@v6
+        with:
+          enablement: true
 
       - name: Upload site
         uses: actions/upload-pages-artifact@v5
