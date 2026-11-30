@@ -154,14 +154,23 @@ jobs:
           echo "AAB size: $(stat -c%s "$AAB") bytes"
           # Match library payload paths only. The string "ffmpeg"/"python" also
           # appears in our own source, and play libraries do not use JNI libs.
-          MATCHES=$(unzip -l "$AAB" | grep -E '/lib/[^/]+/(libpython|libffmpeg|libaria2|libytdlp)' || true)
+          INVENTORY="$RUNNER_TEMP/aab-files.txt"
+          unzip -l "$AAB" > "$INVENTORY" || true
+          echo "Artifact inventory (first 60 entries):"
+          head -60 "$INVENTORY" || true
+          MATCHES=$(grep -E '/lib/[^/]+/(libpython|libffmpeg|libaria2|libytdlp)' "$INVENTORY" || true)
           if [[ -n "$MATCHES" ]]; then
             echo "::error title=Play build contains native media engine::The store bundle must not ship yt-dlp/FFmpeg/aria2c."
-            echo "$MATCHES"
+            {
+              echo "### Play bundle unexpectedly contains engine payload"
+              echo '```'
+              echo "$MATCHES"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
           echo "Confirmed: no native media engine payload in the Play bundle."
-          unzip -l "$AAB" | grep -E '^\s+[0-9]+' | grep -E 'lib/' | head -20 || echo "(no JNI libs at all)"
+          echo "Native libs present:"; grep -E '\.so$' "$INVENTORY" | head -20 || echo "(none)"
 
       - name: Confirm YouTube is disabled
         run: |
