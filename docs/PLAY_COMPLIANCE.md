@@ -24,8 +24,42 @@ ClipVault therefore has two configurations, produced from one codebase:
 | Self-update from GitHub | Yes | Disabled — Play delivers updates |
 
 The gate is `BuildConfig.ENABLE_YOUTUBE`, set from the `distribution` Gradle
-property and read by `Platform.available` and `UrlParser.isYouTubeBlocked`. There
-is no runtime toggle: the store build cannot be coaxed into YouTube extraction.
+property and read by `Platform.available`, `UrlParser.isYouTubeBlocked` and
+`DownloadViewModel.fetch()`. There is no runtime toggle: the store build refuses
+YouTube links and never draws a YouTube chip.
+
+## Status: what is done and what is not
+
+| Item | State |
+| --- | --- |
+| `-Pdistribution=play` builds an AAB successfully | **Done** — the `play-bundle` CI job builds it on every push |
+| YouTube UI + parsing gated off | **Done** — `ENABLE_YOUTUBE=false` |
+| Privacy policy, Data safety answers, listing copy | **Done** — `docs/PRIVACY.md`, this file, `docs/PLAY_STORE_LISTING.md` |
+| High-risk `QUERY_ALL_PACKAGES` removed | **Done** — replaced with explicit `<queries>` |
+| 16 KB page-size posture documented | **Done** |
+| **yt-dlp / FFmpeg / aria2c payload removed from the AAB** | **Not done — tracked blocker** |
+
+### The blocker, precisely
+
+`app/build.gradle.kts` still links `youtubedl-android` unconditionally, because
+`engine/VideoEngine.kt` (and `ErrorMapper`, `SettingsViewModel`) reference
+`YoutubeDL`, `YoutubeDLRequest`, `FFmpeg` and `Aria2c` directly. Removing the
+dependency for one channel therefore requires moving the engine behind an
+interface with a stub implementation:
+
+```text
+engine/MediaEngine.kt            interface: fetchMetadata / download / cancel / update
+engine/ytdlp/YtDlpMediaEngine.kt real implementation (current VideoEngine)
+engine/NoopMediaEngine.kt        store implementation: returns "not available in this build"
+```
+
+with the real file in `src/full/java/...` and the no-op in `src/play/java/...`.
+
+Until that lands, the Play AAB is **~130 MB larger than it should be** (over the
+200 MB base-module limit once zipped), and it still contains engine binaries that
+policy review would object to. The `play-bundle` CI job prints the inventory and
+a warning on every run so this cannot be forgotten. **Do not upload the AAB to Play
+in its current state.**
 
 ## Build commands
 
@@ -90,8 +124,10 @@ Do **not** name YouTube in the Play listing for the store build.
 1. `distribution=play` was used, so `ENABLE_YOUTUBE=false` is compiled in.
 2. Open the app, paste a YouTube link: it must be refused with "YouTube isn't
    available in this build", and no YouTube chip is visible.
-3. Confirm the bundle contains no `libpython.zip.so` / yt-dlp payload:
-   `unzip -l app-release.aab | grep -i python` returns nothing.
+3. Confirm the bundle contains no engine payload. The CI job already prints this;
+   locally: `unzip -l app-release.aab | grep -E 'lib/.*/(libpython|libffmpeg|libaria2)'`
+   returns nothing. **If it returns anything, the source-set refactor above has not
+   been done and the AAB must not be uploaded.**
 4. Confirm `targetSdk = 35` (Play requires 35+ for existing apps; new apps and
    updates must target 36 from 31 August 2026 — bump `compileSdk`/`targetSdk`
    before submitting a new listing).

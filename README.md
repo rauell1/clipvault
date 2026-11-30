@@ -284,6 +284,14 @@ Everything a reviewer asks for is written down, so the submission is copy-paste:
 - **Package visibility** uses explicit `<queries>`; `QUERY_ALL_PACKAGES` is not
   requested, avoiding Play's high-risk permission declaration.
 
+> **Not store-ready yet.** The store build compiles and CI proves it, but the
+> yt-dlp/FFmpeg/aria2c payload is still linked in for both channels, so the AAB is
+> over Play's 200 MB base limit and still contains engine binaries. Extracting
+> `VideoEngine` behind an interface into `src/full` / `src/play` source sets is the
+> remaining task; step-by-step guidance is in
+> [`docs/PLAY_COMPLIANCE.md`](docs/PLAY_COMPLIANCE.md#the-blocker-precisely).
+> GitHub Releases distribution is unaffected and fully working.
+
 ## Troubleshooting
 
 | Symptom | Fix |
