@@ -55,11 +55,13 @@ engine/NoopMediaEngine.kt        store implementation: returns "not available in
 
 with the real file in `src/full/java/...` and the no-op in `src/play/java/...`.
 
-Until that lands, the Play AAB is **~130 MB larger than it should be** (over the
-200 MB base-module limit once zipped), and it still contains engine binaries that
-policy review would object to. The `play-bundle` CI job prints the inventory and
-a warning on every run so this cannot be forgotten. **Do not upload the AAB to Play
-in its current state.**
+Measured on CI (`run 46391573044`): the Play AAB is **143 MB compressed**, so it
+is currently *under* Play's 200 MB base-module limit. The real problem is content,
+not size: it still bundles the yt-dlp/FFmpeg/aria2c binaries that Play policy
+review would object to, and that binary is ~130 MB of the download for features
+the store build claims not to have. The `play-bundle` CI job prints the inventory
+and a warning on every run so this cannot be forgotten. **Do not upload the AAB to
+Play in its current state.**
 
 ## Build commands
 

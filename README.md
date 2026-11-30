@@ -215,6 +215,7 @@ clipvault/
 │   ├── PRIVACY.md                 # Privacy policy (served by GitHub Pages)
 │   ├── PLAY_COMPLIANCE.md         # Play policy position, console answers, checklist
 │   └── PLAY_STORE_LISTING.md      # Paste-ready store metadata
+├── store/                         # Play listing graphics (icon, feature graphic)
 ├── THIRD_PARTY_NOTICES.md         # GPL-3.0 / Apache-2.0 attribution
 ├── LICENSE                        # GPL-3.0 (required by youtubedl-android)
 ├── app/
@@ -284,9 +285,10 @@ Everything a reviewer asks for is written down, so the submission is copy-paste:
 - **Package visibility** uses explicit `<queries>`; `QUERY_ALL_PACKAGES` is not
   requested, avoiding Play's high-risk permission declaration.
 
-> **Not store-ready yet.** The store build compiles and CI proves it, but the
-> yt-dlp/FFmpeg/aria2c payload is still linked in for both channels, so the AAB is
-> over Play's 200 MB base limit and still contains engine binaries. Extracting
+> **Not store-ready yet.** The store build compiles — CI builds and measures the
+> AAB on every push (143 MB compressed, under Play's 200 MB base limit) — but the
+> yt-dlp/FFmpeg/aria2c payload is still linked in for both channels, so the bundle
+> contains engine binaries the store build claims not to have. Extracting
 > `VideoEngine` behind an interface into `src/full` / `src/play` source sets is the
 > remaining task; step-by-step guidance is in
 > [`docs/PLAY_COMPLIANCE.md`](docs/PLAY_COMPLIANCE.md#the-blocker-precisely).

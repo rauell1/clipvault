@@ -82,13 +82,32 @@ WHAT CLIPVAULT DOES NOT DO
 
 ## Graphics required by Play
 
-| Asset | Spec | Notes |
-| --- | --- | --- |
-| App icon | 512 × 512 PNG, 32-bit | Export from `res/drawable/ic_launcher_foreground.xml` on the `#6C5CFF`–`#09090B` gradient |
-| Feature graphic | 1024 × 500 PNG/JPEG | No text smaller than ~24 px at final size |
-| Phone screenshots | 2–8 images, 16:9 or 9:16, min 1080 px on the short side | Download screen, quality picker, history, settings |
-| 7" tablet screenshots | optional but recommended | Play down-ranks listings without them |
-| 10" tablet screenshots | optional | |
+| Asset | Spec | File | Status |
+| --- | --- | --- | --- |
+| App icon | 512 × 512 PNG, 32-bit | `store/icon-512.png` | **Ready** |
+| Feature graphic | 1024 × 500 PNG/JPEG | `store/feature-graphic-1024x500.png` | **Ready** |
+| Phone screenshots | 2–8 images, 16:9 or 9:16, min 1080 px on the short side | — | **To capture** |
+| 7" tablet screenshots | optional but recommended | — | Optional |
+| 10" tablet screenshots | optional | — | Optional |
+
+Both ready-made assets use the app's own palette (`#09090B` canvas, `#6C5CFF`
+accent) so the listing matches the product. Upload them from `store/`; they are
+already at Play's exact pixel dimensions.
+
+### Screenshot shot list
+
+Capture these from the **store build installed via internal testing**, not the
+GitHub APK — they must not show a YouTube chip or a YouTube link.
+
+1. Download tab, empty state with the supported-source chips visible.
+2. Download tab with a fetched post: thumbnail, title, creator, duration.
+3. Quality picker expanded, showing the real available resolutions.
+4. Download in progress (banner + progress, Cancel visible).
+5. History tab with several completed downloads.
+6. Settings tab, top half (quality, audio format, Wi-Fi only).
+7. Settings tab, bottom half (post-save action, updates, legal).
+
+Minimum 1080 px on the short side; 1080 × 1920 or 1080 × 2340 both pass review.
 
 Screenshots must be of the **store build**, so they must not show a YouTube chip or
 a YouTube link. Capture after installing the AAB from the internal testing track,
