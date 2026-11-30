@@ -100,7 +100,7 @@ fun HistoryScreen(viewModel: HistoryViewModel) {
                     onClick = { viewModel.setFilter(null) },
                     leadingIcon = false,
                 )
-                Platform.primary.forEach { platform ->
+                Platform.available.forEach { platform ->
                     SelectablePill(
                         label = platform.shortName,
                         selected = state.filter == platform.name,

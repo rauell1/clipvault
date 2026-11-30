@@ -1,6 +1,7 @@
 package com.clipvault.app.engine
 
 import android.net.Uri
+import com.clipvault.app.BuildConfig
 import com.clipvault.app.data.model.Platform
 
 /**
@@ -60,6 +61,14 @@ object UrlParser {
         )
     }
 
+    /**
+     * "store" builds distributed through Google Play must not offer YouTube
+     * extraction (Play policy forbids it), so the engine is compile-time gated by
+     * BuildConfig.ENABLE_YOUTUBE. GitHub builds keep full support.
+     */
+    fun isYouTubeBlocked(platform: Platform): Boolean =
+        platform == Platform.YOUTUBE && !BuildConfig.ENABLE_YOUTUBE
+
     /** Convenience for the ViewModel: parsed URL or null. */
     fun cleanUrl(text: String?): String? = extract(text)?.url
 
@@ -67,7 +76,7 @@ object UrlParser {
 
     fun isSupported(text: String?): Boolean {
         val parsed = extract(text) ?: return false
-        return parsed.platform.isPrimary
+        return parsed.platform.isPrimary && !isYouTubeBlocked(parsed.platform)
     }
 
     /**

@@ -2,14 +2,24 @@
 # ============================================================================
 # ClipVault one-time release signing setup.
 #
-#   ./scripts/setup-signing.sh
+#   ./scripts/setup-signing.sh            # interactive, sets secrets via gh
+#   ./scripts/setup-signing.sh --print    # only print the base64 value
 #
 # Creates clipvault.jks (never commit it — it is in .gitignore), base64-encodes
-# it, and prints the exact `gh secret set` commands for this repository.
+# it, and — when the GitHub CLI is installed and authenticated — uploads the
+# four Actions secrets for you.
 #
-# Requirements: keytool (JDK 17), base64, optionally the GitHub CLI (`gh`).
+# Requirements: keytool (JDK 17), base64, optionally `gh`.
 # ============================================================================
 set -euo pipefail
+
+PRINT_ONLY=0
+[[ "${1:-}" == "--print" ]] && PRINT_ONLY=1
+
+REPO_SLUG=""
+if [[ "$PRINT_ONLY" -eq 0 ]] && command -v gh >/dev/null 2>&1; then
+  REPO_SLUG="$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null || true)"
+fi
 
 KEYSTORE="${KEYSTORE:-clipvault.jks}"
 ALIAS="${KEY_ALIAS:-clipvault}"
@@ -57,21 +67,47 @@ else
 fi
 
 echo "--------------------------------------------------------------------"
-echo "Add these four repository secrets (Settings -> Secrets -> Actions):"
+echo "These four repository secrets are required:"
 echo "--------------------------------------------------------------------"
-if command -v gh >/dev/null 2>&1; then
-  echo "Run:"
-  echo "  printf '%s' \"\$BASE64_VALUE\" | gh secret set KEYSTORE_BASE64"
-  echo "  gh secret set KEYSTORE_PASSWORD --body \"<password>\""
-  echo "  gh secret set KEY_ALIAS --body \"$ALIAS\""
-  echo "  gh secret set KEY_PASSWORD --body \"<key password>\""
-else
-  echo "  KEYSTORE_BASE64   = <the base64 below>"
-  echo "  KEYSTORE_PASSWORD = <the password you just chose>"
-  echo "  KEY_ALIAS         = $ALIAS"
-  echo "  KEY_PASSWORD      = <the key password you just chose>"
-fi
+echo "  KEYSTORE_BASE64   = the base64 blob below"
+echo "  KEYSTORE_PASSWORD = the password you just chose"
+echo "  KEY_ALIAS         = $ALIAS"
+echo "  KEY_PASSWORD      = the key password you just chose"
 echo
-echo "--- BEGIN KEYSTORE_BASE64 ---"
-echo "$BASE64_VALUE"
-echo "--- END KEYSTORE_BASE64 ---"
+
+if [[ "$PRINT_ONLY" -eq 1 || -z "$REPO_SLUG" ]]; then
+  if [[ "$PRINT_ONLY" -eq 0 ]]; then
+    echo "The GitHub CLI is missing or not authenticated, so secrets were not"
+    echo "uploaded. Either run \`gh auth login\` and re-run this script, or add"
+    echo "them by hand under Settings -> Secrets and variables -> Actions."
+    echo
+  fi
+  echo "--- BEGIN KEYSTORE_BASE64 ---"
+  echo "$BASE64_VALUE"
+  echo "--- END KEYSTORE_BASE64 ---"
+  exit 0
+fi
+
+read -r -p "Upload these secrets to $REPO_SLUG now? [Y/n] " CONFIRM
+if [[ "${CONFIRM:-Y}" =~ ^[Nn] ]]; then
+  echo "Skipped. Add them by hand under Settings -> Secrets and variables -> Actions:"
+  echo
+  echo "--- BEGIN KEYSTORE_BASE64 ---"
+  echo "$BASE64_VALUE"
+  echo "--- END KEYSTORE_BASE64 ---"
+  exit 0
+fi
+
+printf '%s' "$BASE64_VALUE" | gh secret set KEYSTORE_BASE64 --repo "$REPO_SLUG"
+gh secret set KEYSTORE_PASSWORD --repo "$REPO_SLUG" --body "$KEYSTORE_PASSWORD"
+gh secret set KEY_ALIAS        --repo "$REPO_SLUG" --body "$ALIAS"
+gh secret set KEY_PASSWORD     --repo "$REPO_SLUG" --body "$KEY_PASSWORD"
+
+echo
+echo "All four secrets uploaded to $REPO_SLUG."
+echo
+echo "Next: re-cut the release so it is signed with this key:"
+echo "  gh workflow run release.yml --repo $REPO_SLUG -f version=1.0.0"
+echo
+echo "Keep $KEYSTORE and your passwords backed up. Losing them means future"
+echo "releases can no longer update existing installs in place."

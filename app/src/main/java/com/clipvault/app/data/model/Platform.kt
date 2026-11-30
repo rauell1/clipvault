@@ -1,5 +1,7 @@
 package com.clipvault.app.data.model
 
+import com.clipvault.app.BuildConfig
+
 /**
  * A source platform ClipVault knows how to talk to.
  *
@@ -78,6 +80,17 @@ enum class Platform(
     companion object {
         /** Platforms shown in the "supported" row, in brand order. */
         val primary: List<Platform> = listOf(X, INSTAGRAM, TIKTOK, LINKEDIN, YOUTUBE)
+
+        /**
+         * What this particular build may advertise and process.
+         *
+         * GitHub builds (ENABLE_YOUTUBE = true) offer all five sources. Store
+         * builds omit YouTube because Google Play policy prohibits apps that
+         * download YouTube content, so the chip must not promise it either.
+         */
+        val available: List<Platform> = primary.filter { platform ->
+            platform != YOUTUBE || BuildConfig.ENABLE_YOUTUBE
+        }
 
         fun fromHost(host: String?): Platform {
             val normalized = host?.lowercase()?.removePrefix("www.") ?: return OTHER

@@ -10,7 +10,17 @@ No backend. No account. No telemetry. Nothing leaves your phone.
 
 Supports **X (Twitter)**, **Instagram**, **TikTok**, **LinkedIn** and **YouTube**
 
+**Two channels, one codebase:** a GitHub build with full YouTube support, and a
+Google Play build without it (Play policy forbids YouTube downloading).
+
 </div>
+
+<p align="center">
+  <a href="../../releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/rauell1/clipvault?label=download&style=flat-square"></a>
+  <img alt="minSdk 26" src="https://img.shields.io/badge/minSdk-26-6C5CFF?style=flat-square">
+  <img alt="targetSdk 35" src="https://img.shields.io/badge/targetSdk-35-6C5CFF?style=flat-square">
+  <img alt="License GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0--only-6C5CFF?style=flat-square">
+</p>
 
 ---
 
@@ -29,6 +39,27 @@ There is no ClipVault server. The only network hosts the app ever contacts are:
 | `api.github.com/repos/<owner>/<repo>/releases` | optional self-update check |
 | `github.com` (release asset URL) | optional APK download for self-update |
 | `api.github.com/repos/yt-dlp/...` | optional "update media engine" action |
+
+### Distribution channels
+
+| | GitHub build | Play build |
+| --- | --- | --- |
+| Sources | X, Instagram, TikTok, LinkedIn, **YouTube** | X, Instagram, TikTok, LinkedIn |
+| Artefact | ABI-split APKs + universal | Android App Bundle |
+| Updates | In-app, from GitHub Releases | Google Play |
+| YouTube extraction | Yes | Compiled out (`ENABLE_YOUTUBE=false`) |
+
+Google Play's Developer Programme Policies and the YouTube Terms of Service
+prohibit downloading YouTube content, so the store build deliberately ships
+without that source and without the 130 MB yt-dlp/FFmpeg/Python payload. The
+gate is a build-time flag, not a hidden setting: see
+[`docs/PLAY_COMPLIANCE.md`](docs/PLAY_COMPLIANCE.md).
+
+Build the store variant with:
+
+```bash
+gradle :app:bundleRelease -Pdistribution=play -PversionName=1.0.0 -PversionCode=10000
+```
 
 ### Features
 
@@ -51,7 +82,8 @@ There is no ClipVault server. The only network hosts the app ever contacts are:
 - **Cookie import** (Netscape `cookies.txt`) for private or age-gated posts.
 - **Engine self-update** — fetch the newest yt-dlp binary for the stable, nightly
   or master channel without shipping a new APK.
-- **App self-update** straight from GitHub Releases with a SemVer comparison.
+- **App self-update** straight from GitHub Releases with a SemVer comparison and a
+  signer check that explains *why* an APK cannot be installed over the current one.
 - **Dark, minimal Material 3** UI (`#09090B` canvas, `#141418` cards, `#6C5CFF` accent).
 
 ---
@@ -179,6 +211,11 @@ clipvault/
 │   └── release.yml                # Signed APKs + SHA256SUMS + GitHub Release
 ├── gradle/libs.versions.toml      # Single source of dependency versions
 ├── scripts/setup-signing.sh       # One-time keystore + secrets helper
+├── docs/
+│   ├── PRIVACY.md                 # Privacy policy (served by GitHub Pages)
+│   ├── PLAY_COMPLIANCE.md         # Play policy position, console answers, checklist
+│   └── PLAY_STORE_LISTING.md      # Paste-ready store metadata
+├── THIRD_PARTY_NOTICES.md         # GPL-3.0 / Apache-2.0 attribution
 ├── LICENSE                        # GPL-3.0 (required by youtubedl-android)
 ├── app/
 │   ├── build.gradle.kts
@@ -218,6 +255,35 @@ share intent ──▶ UrlParser (clean URL, detect platform)
 
 ---
 
+## Google Play readiness
+
+The store build is generated from this same codebase with YouTube compiled out.
+Everything a reviewer asks for is written down, so the submission is copy-paste:
+
+| Document | Purpose |
+| --- | --- |
+| [`docs/PLAY_COMPLIANCE.md`](docs/PLAY_COMPLIANCE.md) | Why the store build differs, build commands, Data safety answers, permission declarations, content-rating answers, pre-upload checklist |
+| [`docs/PLAY_STORE_LISTING.md`](docs/PLAY_STORE_LISTING.md) | Paste-ready app name, descriptions, release notes, graphics specs, publishing order |
+| [`docs/PRIVACY.md`](docs/PRIVACY.md) | The privacy policy Play requires for every app; doubles as the Data safety answer key |
+| [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) | GPL-3.0 / Apache-2.0 attribution for bundled components |
+
+### Facts that decide the submission
+
+- **YouTube must be absent from the Play build.** Play policy forbids it, so
+  `-Pdistribution=play` sets `ENABLE_YOUTUBE=false`: the chip disappears and
+  YouTube links are refused by `UrlParser`.
+- **`targetSdk` must reach 36** for new apps and updates submitted after
+  31 August 2026. The project currently targets 35; bump `compileSdk`/`targetSdk`
+  before submitting a *new* listing (existing listings need 35+).
+- **16 KB page sizes** are required for native code targeting Android 15+. AGP 8.7
+  already aligns uncompressed `.so` files, and `useLegacyPackaging = true` means the
+  payload is extracted rather than mapped, so the GitHub build is unaffected either
+  way. The Play build ships no native payload at all.
+- **No data is collected**, which is what the Data safety form must say. The app
+  has no analytics, no ads and no account.
+- **Package visibility** uses explicit `<queries>`; `QUERY_ALL_PACKAGES` is not
+  requested, avoiding Play's high-risk permission declaration.
+
 ## Troubleshooting
 
 | Symptom | Fix |
@@ -228,6 +294,9 @@ share intent ──▶ UrlParser (clean URL, detect platform)
 | Build fails resolving `youtubedl-android` | Ensure `mavenCentral()` **and** `maven("https://jitpack.io")` are present in `settings.gradle.kts`. |
 | `startForeground` crash on Android 14+ | The `FOREGROUND_SERVICE_DATA_SYNC` permission and `foregroundServiceType="dataSync"` must both stay in the manifest. |
 | Update won't install over the old app | The new APK was signed with a different key. Rebuild with the same `KEYSTORE_*` secrets. |
+| "YouTube isn't available in this build" | You are running the Play build. Install the GitHub APK for YouTube support. |
+| Pasting a YouTube link does nothing | Same reason: `ENABLE_YOUTUBE=false`. The app refuses instead of failing mid-download. |
+| `bundleRelease` produces no AAB | Pass `-Pdistribution=play`; the GitHub channel ships APKs, not bundles. |
 
 ---
 
@@ -235,6 +304,11 @@ share intent ──▶ UrlParser (clean URL, detect platform)
 
 ClipVault is a personal tool. **Only download content you own or are licensed to
 download**, and respect each platform's terms of service and local copyright law.
+
+The GitHub build can read YouTube links; the Play build cannot, because Google
+Play's Developer Programme Policies and the YouTube Terms of Service prohibit
+downloading YouTube content. The app never circumvents DRM, paywalls or private
+posts, and it does not run in the background waiting for links.
 
 This project is licensed under the **GNU General Public License v3.0** (see
 [`LICENSE`](LICENSE)) because it links against

@@ -100,3 +100,89 @@ jobs:
             grep -E '^e: ' build.log | sort -u | head -50 || true
             find app/build/outputs/apk -name '*.apk' -printf '%f — %s bytes\n' 2>/dev/null || true
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # ---------------------------------------------------------------------------
+  # Google Play channel. Builds the AAB with YouTube compiled out so the store
+  # variant can never silently break (policy: Play forbids YouTube downloading).
+  # ---------------------------------------------------------------------------
+  play-bundle:
+    name: Build Play bundle (no YouTube)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Accept Android SDK licences
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Assemble Play bundle
+        run: |
+          set -o pipefail
+          gradle --no-daemon --stacktrace \
+            -Pdistribution=play \
+            -PgithubOwner="${{ github.repository_owner }}" \
+            -PgithubRepo="${{ github.event.repository.name }}" \
+            -PversionName=1.0.0 \
+            -PversionCode=10000 \
+            :app:bundleRelease 2>&1 | tee play-build.log
+
+      - name: Surface compiler errors
+        if: failure()
+        run: |
+          grep -E '^e: ' play-build.log | sort -u | head -40 | while IFS= read -r line; do
+            echo "::error title=Kotlin::$line"
+          done
+
+      # The whole point of the store channel: no yt-dlp Python payload inside.
+      - name: Verify no media engine payload
+        run: |
+          AAB=app/build/outputs/bundle/release/app-release.aab
+          test -f "$AAB" || { echo "::error title=Missing AAB::bundleRelease produced no bundle"; exit 1; }
+          echo "AAB size: $(stat -c%s "$AAB") bytes"
+          if unzip -l "$AAB" | grep -qiE 'python|yt-dlp|ffmpeg|aria2';
+          then
+            echo "::error title=Play build contains native media engine::The store bundle must not ship yt-dlp/FFmpeg/aria2c."
+            exit 1
+          fi
+          echo "Confirmed: no native media engine in the Play bundle."
+
+      - name: Confirm YouTube is disabled
+        run: |
+          # The field is emitted from ${!isPlayDistribution}; assert the wiring
+          # still exists rather than the rendered value.
+          grep -q 'ENABLE_YOUTUBE' app/build.gradle.kts \
+            || { echo "::error title=YouTube gate missing::ENABLE_YOUTUBE must be wired for Play."; exit 1; }
+          grep -q 'isPlayDistribution' app/build.gradle.kts \
+            || { echo "::error title=Distribution switch missing::-Pdistribution=play no longer gates the build."; exit 1; }
+          echo "Distribution switch present."
+
+      - name: Upload Play bundle
+        if: success()
+        uses: actions/upload-artifact@v6
+        with:
+          name: clipvault-play-aab-${{ github.sha }}
+          path: app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Play build report
+        if: always()
+        run: |
+          {
+            echo "### Play bundle (no YouTube)"
+            ls -la app/build/outputs/bundle/release/ 2>/dev/null || true
+            grep -E '^e: ' play-build.log | sort -u | head -30 || true
+          } >> "$GITHUB_STEP_SUMMARY"
