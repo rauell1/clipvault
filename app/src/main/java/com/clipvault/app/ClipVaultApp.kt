@@ -2,6 +2,7 @@ package com.clipvault.app
 
 import android.app.Application
 import android.util.Log
+import com.clipvault.app.data.model.ReleaseInfo
 import com.clipvault.app.data.prefs.SettingsStore
 import com.clipvault.app.engine.MediaSaver
 import com.clipvault.app.engine.VideoEngine
@@ -10,6 +11,9 @@ import com.clipvault.app.updater.GitHubReleaseUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.File
@@ -35,6 +39,17 @@ class ClipVaultApp : Application() {
     @Volatile
     var engineReady: Boolean = false
         private set
+
+    /**
+     * A newer ClipVault found by the launch-time check. The UI shows a dialog for
+     * it once; [consumedLaunchUpdate] clears it.
+     */
+    private val _pendingLaunchUpdate = MutableStateFlow<ReleaseInfo?>(null)
+    val pendingLaunchUpdate: StateFlow<ReleaseInfo?> = _pendingLaunchUpdate.asStateFlow()
+
+    fun consumeLaunchUpdate() {
+        _pendingLaunchUpdate.value = null
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -63,6 +78,7 @@ class ClipVaultApp : Application() {
         }
 
         applicationScope.launch { housekeeping() }
+        applicationScope.launch { checkForAppUpdateOnLaunch() }
     }
 
     private suspend fun maybeUpdateEngineOnLaunch(engine: VideoEngine) {
@@ -75,6 +91,33 @@ class ClipVaultApp : Application() {
             engine.updateEngine(settings.ytdlpChannel)
             settingsStore.markEngineUpdateCheck(now)
         }.onFailure { Log.w(TAG, "Background engine update failed", it) }
+    }
+
+    /**
+     * Honors Settings -> "Check on launch". Runs at most once per 12 hours so
+     * reopening the app does not hammer the GitHub API (60 req/h unauthenticated).
+     */
+    private suspend fun checkForAppUpdateOnLaunch() {
+        val settings = runCatching { settingsStore.settings.first() }.getOrNull() ?: return
+        if (!settings.autoCheckUpdates) return
+        val slug = settings.githubSlug ?: return
+
+        val prefs = getSharedPreferences(PREFS_UPDATE, MODE_PRIVATE)
+        val lastCheck = prefs.getLong(KEY_LAST_UPDATE_CHECK, 0L)
+        val twelveHours = 12L * 60 * 60 * 1000
+        if (System.currentTimeMillis() - lastCheck < twelveHours) return
+
+        val owner = settings.githubOwner.trim()
+        val repo = settings.githubRepo.trim()
+        val result = runCatching {
+            GitHubReleaseUpdater(this@ClipVaultApp).checkForUpdate(owner, repo)
+        }.getOrNull() ?: return
+
+        prefs.edit().putLong(KEY_LAST_UPDATE_CHECK, System.currentTimeMillis()).apply()
+        Log.d(TAG, "Launch update check for $slug: available=${result.updateAvailable}")
+        if (result.updateAvailable) {
+            _pendingLaunchUpdate.value = result.release
+        }
     }
 
     private suspend fun housekeeping() {
@@ -107,6 +150,8 @@ class ClipVaultApp : Application() {
 
     companion object {
         private const val TAG = "ClipVaultApp"
+        private const val PREFS_UPDATE = "clipvault_update"
+        private const val KEY_LAST_UPDATE_CHECK = "last_launch_check"
 
         @Volatile
         private lateinit var instance: ClipVaultApp

@@ -76,6 +76,27 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             }
         }
         refreshEngineVersion()
+        collectLaunchUpdate()
+    }
+
+    /** Promotes a launch-time update check into the same dialog the manual check uses. */
+    private fun collectLaunchUpdate() {
+        viewModelScope.launch {
+            app.pendingLaunchUpdate.collect { release ->
+                if (release == null) return@collect
+                val current = _state.value.checkState
+                if (current is UpdateCheckState.Available) return@collect
+                _state.update { state ->
+                    state.copy(
+                        checkState = UpdateCheckState.Available(
+                            release = release,
+                            currentVersion = updater.currentVersionName(),
+                        ),
+                    )
+                }
+                app.consumeLaunchUpdate()
+            }
+        }
     }
 
     fun refreshEngineVersion() {

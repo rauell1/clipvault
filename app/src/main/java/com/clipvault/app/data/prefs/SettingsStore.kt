@@ -20,7 +20,17 @@ import kotlinx.coroutines.flow.map
 import java.io.IOException
 
 /** Post-download behaviour for the share sheet. */
-enum class PostDownloadAction { OPEN, SHARE, NONE }
+enum class PostDownloadAction(val label: String) {
+    OPEN("Open the file"),
+    SHARE("Share the file"),
+    NONE("Do nothing"),
+    ;
+
+    companion object {
+        fun fromName(name: String?): PostDownloadAction =
+            entries.firstOrNull { it.name.equals(name, ignoreCase = true) } ?: OPEN
+    }
+}
 
 /** yt-dlp release channel used by "Update engine". */
 enum class EngineChannel(val prefValue: String, val label: String) {

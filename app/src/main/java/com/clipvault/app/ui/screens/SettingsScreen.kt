@@ -53,6 +53,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.clipvault.app.data.model.AudioFormat
 import com.clipvault.app.data.model.VideoQuality
 import com.clipvault.app.data.prefs.EngineChannel
+import com.clipvault.app.data.prefs.PostDownloadAction
 import com.clipvault.app.engine.MediaIntents
 import com.clipvault.app.ui.components.BannerTone
 import com.clipvault.app.ui.components.MessageBanner
@@ -137,6 +138,26 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                             label = format.label,
                             selected = settings.audioFormat == format,
                             onClick = { viewModel.setAudioFormat(format) },
+                            leadingIcon = false,
+                        )
+                    }
+                }
+            }
+            Divider()
+            SettingRow(
+                title = "When a download finishes",
+                subtitle = "What ClipVault offers right after saving",
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    PostDownloadAction.entries.forEach { action ->
+                        SelectablePill(
+                            label = when (action) {
+                                PostDownloadAction.OPEN -> "Open"
+                                PostDownloadAction.SHARE -> "Share"
+                                PostDownloadAction.NONE -> "Off"
+                            },
+                            selected = settings.postDownloadAction == action,
+                            onClick = { viewModel.setPostDownloadAction(action) },
                             leadingIcon = false,
                         )
                     }

@@ -251,6 +251,9 @@ class DownloadService : Service() {
                     message = null,
                 ),
             )
+
+            // Settings -> "When a download finishes"
+            launchPostDownloadAction(settings.postDownloadAction, saved.uri, saved.mimeType, request.title)
         } catch (cancellation: CancellationException) {
             ActiveDownloads.update(itemId) {
                 it.copy(stage = ActiveDownloads.Stage.CANCELLED, message = "Cancelled")
@@ -272,6 +275,27 @@ class DownloadService : Service() {
                 stopSelf()
             }
         }
+    }
+
+    /**
+     * Opening the gallery/player right after a save is what most users expect.
+     * Both intents launch with NEW_TASK because the service has no activity.
+     */
+    private fun launchPostDownloadAction(
+        action: com.clipvault.app.data.prefs.PostDownloadAction,
+        uri: String,
+        mimeType: String,
+        title: String,
+    ) {
+        val intent = when (action) {
+            com.clipvault.app.data.prefs.PostDownloadAction.OPEN ->
+                com.clipvault.app.engine.MediaIntents.open(this, uri, mimeType)
+            com.clipvault.app.data.prefs.PostDownloadAction.SHARE ->
+                com.clipvault.app.engine.MediaIntents.share(this, uri, mimeType, title)
+            com.clipvault.app.data.prefs.PostDownloadAction.NONE -> null
+        } ?: return
+        runCatching { startActivity(intent) }
+            .onFailure { Log.w(TAG, "Post-download action could not be launched", it) }
     }
 
     private fun fail(itemId: String, error: ErrorMapper.UserFacingError, request: DownloadRequest) {
