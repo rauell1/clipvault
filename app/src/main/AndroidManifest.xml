@@ -17,7 +17,12 @@
     <!-- Self-update: download + install APKs shipped in GitHub Releases -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
-    <!-- Legacy public storage for Android 9 and below (MediaStore is used on 10+) -->
+    <!--
+        Legacy public storage for Android 9 and below only (MediaStore is used on
+        API 29+). Google Play's "Photos and videos" policy checks this block: the
+        app never requests broad media access on Android 13+, because it writes
+        through MediaStore instead of reading the user's library.
+    -->
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28"
@@ -26,10 +31,38 @@
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
 
-    <!-- The bundled Python runtime needs to execute files from the app's data dir -->
-    <uses-permission
-        android:name="android.permission.QUERY_ALL_PACKAGES"
-        tools:ignore="QueryAllPackagesPermission" />
+    <!--
+        Package visibility (Android 11+). ClipVault only needs to know whether a
+        browser / media player / share target exists, so it declares the specific
+        intents it resolves instead of QUERY_ALL_PACKAGES, which Google Play treats
+        as a high-risk permission requiring a declaration form.
+    -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="video/*" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="audio/*" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="text/plain" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+        <!-- Package installer (self-update) and the "install unknown apps" screen -->
+        <intent>
+            <action android:name="android.intent.action.INSTALL_PACKAGE" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="package" />
+        </intent>
+    </queries>
 
     <application
         android:name=".ClipVaultApp"

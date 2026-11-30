@@ -244,7 +244,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun dismissCheckState() = _state.update { it.copy(checkState = UpdateCheckState.Idle) }
 
-    fun downloadAndInstall(release: ReleaseInfo) {
+    fun downloadAndInstall(release: ReleaseInfo, host: android.content.Context? = null) {
         if (_state.value.installState is InstallState.Downloading) return
         if (!updater.canRequestPackageInstalls()) {
             updater.openInstallPermissionSettings()
@@ -257,7 +257,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 _state.update { it.copy(installState = InstallState.Downloading(percent)) }
             }.onSuccess { file: File ->
                 _state.update { it.copy(installState = InstallState.ReadyToInstall) }
-                updater.install(file)
+                updater.install(file, host ?: getApplication())
             }.onFailure { throwable ->
                 _state.update {
                     it.copy(installState = InstallState.Failed(throwable.message ?: "Download failed."))

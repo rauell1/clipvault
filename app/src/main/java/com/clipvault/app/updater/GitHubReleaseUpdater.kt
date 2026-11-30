@@ -1,5 +1,6 @@
 package com.clipvault.app.updater
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
@@ -149,11 +150,36 @@ class GitHubReleaseUpdater(private val context: Context) {
                 }
             }
 
-            if (!target.exists() || target.length() < MIN_APK_BYTES) {
-                target.delete()
-                error("The downloaded file is not a valid APK.")
-            }
+            validateDownloadedApk(target, release)
             target
+        }
+    }
+
+    /**
+     * A truncated download or a captive-portal HTML page must never reach the
+     * package installer. Parsing the archive is the cheapest real check: if
+     * PackageManager cannot read a package name out of it, it is not an APK.
+     */
+    private fun validateDownloadedApk(target: File, release: ReleaseInfo) {
+        fun reject(reason: String): Nothing {
+            target.delete()
+            error(reason)
+        }
+
+        if (!target.exists()) reject("The update download was lost before it finished.")
+        if (target.length() < MIN_APK_BYTES) {
+            reject("The downloaded file is too small to be an APK (${target.length()} bytes).")
+        }
+        val expected = release.apkSizeBytes
+        if (expected > 0 && target.length() != expected) {
+            reject("The download is incomplete (${target.length()} of $expected bytes). Try again.")
+        }
+
+        val archive = context.packageManager
+            .getPackageArchiveInfo(target.absolutePath, 0)
+            ?: reject("The downloaded file is not a valid Android package.")
+        if (archive.packageName != context.packageName) {
+            reject("That update belongs to a different app (${archive.packageName}).")
         }
     }
 
@@ -188,7 +214,7 @@ class GitHubReleaseUpdater(private val context: Context) {
      * that actually tells the user what to do (download from the Releases page
      * manually, or pick a build signed with the same key).
      */
-    fun install(apkFile: File): Result<Unit> = runCatching {
+    fun install(apkFile: File, host: Context = context): Result<Unit> = runCatching {
         require(apkFile.exists()) { "APK not found." }
 
         val archive = context.packageManager.getPackageArchiveInfo(
@@ -211,7 +237,14 @@ class GitHubReleaseUpdater(private val context: Context) {
         }
 
         val intent = MediaIntents.installApk(context, apkFile)
-        context.startActivity(intent)
+        // Android 10+ background activity starts: starting from an activity
+        // context is always permitted; an application context is not. Callers
+        // pass the activity when they have one.
+        if (host is Activity) {
+            host.startActivity(intent)
+        } else {
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
     }
 
     private fun installedSignerFingerprint(): String? = runCatching {

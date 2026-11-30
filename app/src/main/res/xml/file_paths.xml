@@ -13,6 +13,14 @@
     <cache-path
         name="work"
         path="work/" />
+    <!-- DownloadService scratch space: cache/clipvault-work/<timestamp>/ -->
+    <cache-path
+        name="clipvault_work"
+        path="clipvault-work/" />
+    <!-- MediaIntents fallback: cache/shared/ copies of file:// media -->
+    <cache-path
+        name="shared"
+        path="shared/" />
     <files-path
         name="media"
         path="media/" />

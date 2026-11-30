@@ -10,7 +10,17 @@ No backend. No account. No telemetry. Nothing leaves your phone.
 
 Supports **X (Twitter)**, **Instagram**, **TikTok**, **LinkedIn** and **YouTube**
 
+**Distributed outside Google Play**, because Play policy forbids apps that
+download from YouTube. ClipVault ships from GitHub Releases and nothing else.
+
 </div>
+
+<p align="center">
+  <a href="../../releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/rauell1/clipvault?label=download&style=flat-square"></a>
+  <img alt="minSdk 26" src="https://img.shields.io/badge/minSdk-26-6C5CFF?style=flat-square">
+  <img alt="targetSdk 35" src="https://img.shields.io/badge/targetSdk-35-6C5CFF?style=flat-square">
+  <img alt="License GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0--only-6C5CFF?style=flat-square">
+</p>
 
 ---
 
@@ -29,6 +39,23 @@ There is no ClipVault server. The only network hosts the app ever contacts are:
 | `api.github.com/repos/<owner>/<repo>/releases` | optional self-update check |
 | `github.com` (release asset URL) | optional APK download for self-update |
 | `api.github.com/repos/yt-dlp/...` | optional "update media engine" action |
+
+### Why not Google Play?
+
+Google Play's Developer Programme Policies and the YouTube Terms of Service
+prohibit downloading YouTube content. ClipVault's whole point is saving your own
+posts from YouTube and elsewhere, so the app cannot comply with that rule and
+still do its job. Rather than ship a crippled variant, ClipVault is distributed
+**directly from GitHub Releases**:
+
+- full feature set, including YouTube
+- the permanent signing key belongs to this repository, so in-app updates work
+- no store review can remove the app from people who already installed it
+- releases are cryptographically verifiable (`SHA256SUMS.txt` + signed APKs)
+
+The trade-off is real and worth stating: Play is a safer install path for
+non-technical users because it is mediated. ClipVault instead gives you
+sideloading from a single, public, auditable source with checksums.
 
 ### Features
 
@@ -51,7 +78,8 @@ There is no ClipVault server. The only network hosts the app ever contacts are:
 - **Cookie import** (Netscape `cookies.txt`) for private or age-gated posts.
 - **Engine self-update** — fetch the newest yt-dlp binary for the stable, nightly
   or master channel without shipping a new APK.
-- **App self-update** straight from GitHub Releases with a SemVer comparison.
+- **App self-update** straight from GitHub Releases with a SemVer comparison and a
+  signer check that explains *why* an APK cannot be installed over the current one.
 - **Dark, minimal Material 3** UI (`#09090B` canvas, `#141418` cards, `#6C5CFF` accent).
 
 ---
@@ -170,6 +198,34 @@ update (download → package-installer hand-off).
 
 ---
 
+## The website
+
+`docs/index.html` is a single self-contained page — no build step, no framework, no
+external requests except the GitHub download links. It is published by
+`.github/workflows/pages.yml` to GitHub Pages.
+
+**One-time setup:** repository **Settings → Pages → Source: GitHub Actions**,
+then push anything under `docs/`. The site lands at
+`https://<owner>.github.io/clipvault/`.
+
+The deploy job refuses to publish if the version advertised on the page has no
+matching GitHub Release, so the site cannot link to a build that does not exist.
+It checks every asset (`arm64-v8a`, `armeabi-v7a`, `universal`, `SHA256SUMS.txt`)
+before uploading.
+
+### Updating the site for a new release
+
+The page names the current version in several places. When you cut `v1.0.1`:
+
+```bash
+# replace the old tag with the new one, everywhere on the page
+sed -i 's|v1\.0\.0|v1.0.1|g; s|ClipVault-1\.0\.0-|ClipVault-1.0.1-|g' docs/index.html
+```
+
+Then update the three file sizes in the download cards and the "Released" date,
+and add a row to the Releases table. The Pages job verifies the links resolve
+before it deploys, so a mistake fails the deploy instead of shipping dead links.
+
 ## Repository layout
 
 ```text
@@ -179,6 +235,13 @@ clipvault/
 │   └── release.yml                # Signed APKs + SHA256SUMS + GitHub Release
 ├── gradle/libs.versions.toml      # Single source of dependency versions
 ├── scripts/setup-signing.sh       # One-time keystore + secrets helper
+├── .github/workflows/pages.yml    # Publishes docs/ as the project website
+├── docs/
+│   ├── index.html                 # Static site: download, features, releases, FAQ
+│   ├── assets/                    # Site icon + feature graphic
+│   └── PRIVACY.md                 # Privacy policy (linked from the site)
+├── store/                         # Brand graphics (icon, feature graphic)
+├── THIRD_PARTY_NOTICES.md         # GPL-3.0 / Apache-2.0 attribution
 ├── LICENSE                        # GPL-3.0 (required by youtubedl-android)
 ├── app/
 │   ├── build.gradle.kts
@@ -228,6 +291,7 @@ share intent ──▶ UrlParser (clean URL, detect platform)
 | Build fails resolving `youtubedl-android` | Ensure `mavenCentral()` **and** `maven("https://jitpack.io")` are present in `settings.gradle.kts`. |
 | `startForeground` crash on Android 14+ | The `FOREGROUND_SERVICE_DATA_SYNC` permission and `foregroundServiceType="dataSync"` must both stay in the manifest. |
 | Update won't install over the old app | The new APK was signed with a different key. Rebuild with the same `KEYSTORE_*` secrets. |
+| Install blocked by Play Protect | Expected for sideloaded apps. Tap **More details → Install anyway**, or verify the checksum first. |
 
 ---
 
@@ -235,6 +299,10 @@ share intent ──▶ UrlParser (clean URL, detect platform)
 
 ClipVault is a personal tool. **Only download content you own or are licensed to
 download**, and respect each platform's terms of service and local copyright law.
+
+ClipVault is distributed outside Google Play because Play policy prohibits apps
+that download YouTube content. The app never circumvents DRM, paywalls or private
+posts, and it does not run in the background waiting for links.
 
 This project is licensed under the **GNU General Public License v3.0** (see
 [`LICENSE`](LICENSE)) because it links against

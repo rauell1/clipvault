@@ -1,0 +1,72 @@
+name: Pages
+
+# Publishes docs/ as the ClipVault website. The site states which release is
+# current, so it must never deploy without that version existing on GitHub.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy site
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      # The page hardcodes download URLs for a specific tag. Fail loudly rather
+      # than publish links to a release that does not exist.
+      - name: Verify the advertised release exists
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(grep -oE 'releases/download/v[0-9]+\.[0-9]+\.[0-9]+' docs/index.html | head -1 | sed 's|.*/||')
+          if [[ -z "$VERSION" ]]; then
+            echo "::error title=No version on the site::docs/index.html contains no release download link."
+            exit 1
+          fi
+          echo "Site advertises $VERSION"
+          gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json assets \
+            -q '.assets[].name' > /tmp/assets.txt || {
+              echo "::error title=Missing release::$VERSION is on the site but not published."
+              exit 1
+            }
+          for name in arm64-v8a armeabi-v7a universal; do
+            grep -qx "ClipVault-${VERSION#v}-${name}.apk" /tmp/assets.txt || {
+              echo "::error title=Missing asset::ClipVault-${VERSION#v}-${name}.apk is linked but not attached."
+              exit 1
+            }
+          done
+          grep -qx "SHA256SUMS.txt" /tmp/assets.txt || {
+            echo "::error title=Missing checksums::SHA256SUMS.txt is linked but not attached."
+            exit 1
+          }
+          echo "All advertised assets exist."
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload site
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs
+
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v5

@@ -75,8 +75,17 @@ object ActiveDownloads {
         _items.update { map -> map.filterValues { it.isActive } }
     }
 
+    /** Marks every in-flight item cancelled. The caller stops the service. */
     fun cancelAll() {
-        _items.update { map -> map.filterValues { it.isActive } }
+        _items.update { map ->
+            map.mapValues { (_, item) ->
+                if (item.isActive) {
+                    item.copy(stage = Stage.CANCELLED, message = "Cancelled")
+                } else {
+                    item
+                }
+            }
+        }
     }
 
     fun activeCount(): Int = _items.value.values.count { it.isActive }

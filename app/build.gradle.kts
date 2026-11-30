@@ -75,6 +75,7 @@ android {
         buildConfigField("String", "GITHUB_REPO", "\"$githubRepo\"")
         buildConfigField("String", "YTDLP_VERSION", "\"${libs.versions.youtubedlAndroid.get()}\"")
 
+
         // ABI filtering is done by the `splits` block below. Do NOT also set
         // ndk.abiFilters here: AGP rejects the combination with ABI splits.
     }

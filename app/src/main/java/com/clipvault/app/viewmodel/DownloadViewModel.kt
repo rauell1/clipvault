@@ -7,6 +7,7 @@ import com.clipvault.app.ClipVaultApp
 import com.clipvault.app.data.model.AudioFormat
 import com.clipvault.app.data.model.DownloadRequest
 import com.clipvault.app.data.model.MediaKind
+import com.clipvault.app.data.model.Platform
 import com.clipvault.app.data.model.VideoMetadata
 import com.clipvault.app.data.model.VideoQuality
 import com.clipvault.app.data.prefs.AppSettings
@@ -170,9 +171,10 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
             return
         }
         if (!parsed.platform.isPrimary) {
+            val sources = Platform.primary.joinToString(", ") { it.displayName }
             _state.update {
                 it.copy(
-                    error = "ClipVault could not recognise that link. Supported: X, Instagram, TikTok, LinkedIn, YouTube.",
+                    error = "ClipVault could not recognise that link. Supported: $sources.",
                     errorNeedsCookies = false,
                 )
             }

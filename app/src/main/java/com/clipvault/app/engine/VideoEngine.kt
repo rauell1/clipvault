@@ -137,10 +137,13 @@ class VideoEngine(private val context: Context) {
 
     private fun parseMetadata(json: JSONObject, originalUrl: String): VideoMetadata {
         // Links that resolve to a playlist but also contain a single video
-        val entry: JSONObject = when {
-            json.optString("_type") == "playlist" && json.optJSONArray("entries")?.length() == 1 ->
-                json.optJSONArray("entries")!!.optJSONObject(0) ?: json
-            else -> json
+        val entry: JSONObject = run {
+            val entries = json.optJSONArray("entries")
+            if (json.optString("_type") == "playlist" && entries != null && entries.length() == 1) {
+                entries.optJSONObject(0) ?: json
+            } else {
+                json
+            }
         }
 
         val extractor = firstNonBlank(
