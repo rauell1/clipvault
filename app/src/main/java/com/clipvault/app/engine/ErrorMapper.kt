@@ -157,6 +157,21 @@ object ErrorMapper {
 
     fun shortMessage(throwable: Throwable, platform: Platform? = null): String = map(throwable, platform).headline
 
+    /** Prebuilt error for Settings -> "Wi-Fi only". */
+    fun wifiRequired(): UserFacingError = UserFacingError(
+        headline = "Wi-Fi only is on",
+        guidance = "ClipVault will not start a download on mobile data. Connect to Wi-Fi, or turn off " +
+            "\"Wi-Fi only\" in Settings, then retry.",
+        canRetry = true,
+    )
+
+    /** Prebuilt error for a download started while another is running. */
+    fun alreadyRunning(): UserFacingError = UserFacingError(
+        headline = "Another download is running",
+        guidance = "Wait for the current download to finish, or cancel it from the notification.",
+        canRetry = true,
+    )
+
     private fun logInGuidance(platform: Platform?): String = when (platform) {
         Platform.X ->
             "X requires a logged-in session for many posts. Log in to x.com in your browser, export " +

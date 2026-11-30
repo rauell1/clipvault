@@ -255,9 +255,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         val current = _state.value
         val metadata = current.metadata ?: return
         if (activeDownloads.value.any { it.isActive }) {
-            _state.update {
-                it.copy(error = "A download is already running. Wait for it to finish or cancel it first.")
-            }
+            _state.update { it.copy(error = ErrorMapper.alreadyRunning().fullMessage) }
             return
         }
         val request = DownloadRequest.fromMetadata(

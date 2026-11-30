@@ -93,7 +93,20 @@ class DownloadService : Service() {
         if (downloadJob?.isActive == true) {
             // Queue is intentionally single-flight: yt-dlp spawns a full Python
             // runtime and running several is both slow and battery hostile.
-            Log.w(TAG, "A download is already running; ignoring new request")
+            Log.w(TAG, "A download is already running; refusing new request")
+            NotificationHelper.notifyResult(
+                this,
+                NotificationHelper.buildResult(
+                    context = this,
+                    title = request.title,
+                    success = false,
+                    savedName = null,
+                    fileUri = null,
+                    mimeType = null,
+                    message = ErrorMapper.alreadyRunning().fullMessage,
+                ),
+            )
+            stopSelf()
             return
         }
 
@@ -157,10 +170,7 @@ class DownloadService : Service() {
 
         try {
             if (settings.wifiOnly && !isOnWifi()) {
-                fail(itemId, ErrorMapper.UserFacingError(
-                    headline = "Waiting for Wi-Fi",
-                    guidance = "Wi-Fi only is enabled in Settings. Connect to Wi-Fi or turn the option off to download on mobile data.",
-                ), request)
+                fail(itemId, ErrorMapper.wifiRequired(), request)
                 return
             }
 
