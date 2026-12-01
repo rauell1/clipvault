@@ -74,6 +74,8 @@ data class AppSettings(
     val hasCookies: Boolean = false,
     val onboarded: Boolean = false,
     val updateEngineOnLaunch: Boolean = false,
+    /** Floating "grab copied link" bubble; needs SYSTEM_ALERT_WINDOW. */
+    val quickCaptureEnabled: Boolean = false,
     val lastEngineUpdateCheckEpochMs: Long = 0L,
 ) {
     /** `owner/repo` if usable, otherwise null (self-update disabled). */
@@ -112,6 +114,9 @@ class SettingsStore(private val context: Context) {
     suspend fun setThemeMode(mode: ThemeMode) = put { it[KEY_THEME_MODE] = mode.name }
 
     suspend fun setWifiOnly(enabled: Boolean) = put { it[KEY_WIFI_ONLY] = enabled }
+
+    suspend fun setQuickCaptureEnabled(enabled: Boolean) =
+        put { it[KEY_QUICK_CAPTURE] = enabled }
 
     suspend fun setPreferAria2(enabled: Boolean) = put { it[KEY_PREFER_ARIA2] = enabled }
 
@@ -186,6 +191,7 @@ class SettingsStore(private val context: Context) {
             audioFormat = AudioFormat.fromName(this[KEY_AUDIO_FORMAT]),
             themeMode = ThemeMode.fromName(this[KEY_THEME_MODE]),
             wifiOnly = this[KEY_WIFI_ONLY] ?: false,
+            quickCaptureEnabled = this[KEY_QUICK_CAPTURE] ?: false,
             preferAria2 = this[KEY_PREFER_ARIA2] ?: true,
             rateLimitKbps = this[KEY_RATE_LIMIT] ?: 0,
             ytdlpChannel = EngineChannel.fromPref(this[KEY_ENGINE_CHANNEL]),
@@ -207,6 +213,7 @@ class SettingsStore(private val context: Context) {
         private val KEY_AUDIO_FORMAT = stringPreferencesKey("audio_format")
         private val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         private val KEY_WIFI_ONLY = booleanPreferencesKey("wifi_only")
+        private val KEY_QUICK_CAPTURE = booleanPreferencesKey("quick_capture")
         private val KEY_PREFER_ARIA2 = booleanPreferencesKey("prefer_aria2")
         private val KEY_RATE_LIMIT = intPreferencesKey("rate_limit_kbps")
         private val KEY_ENGINE_CHANNEL = stringPreferencesKey("engine_channel")

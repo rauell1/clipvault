@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="store/icon-512.png" width="112" height="112" alt="ClipVault icon">
+
 # ClipVault
 
 **A 100% on-device video & audio downloader for Android.**
@@ -64,9 +66,14 @@ sideloading from a single, public, auditable source with checksums.
 
 ### Features
 
-- **Paste or share** — works from the system share sheet (`ACTION_SEND`) and from
-  "Open with" (`ACTION_VIEW`); noisy share text like
-  `Look at this 😂 https://x.com/foo/status/123?s=20 lol` is cleaned automatically.
+- **Paste or share anything** — the share sheet entry accepts `text/plain`,
+  `text/html`, `video/*` and `audio/*`, so browsers, YouTube Music, Spotify and
+  social apps all list ClipVault. Noisy share text like
+  `Look at this 😂 https://x.com/foo/status/123?s=20 lol` is cleaned automatically,
+  and "Open with" (`ACTION_VIEW`) works for bare links.
+- **One-tap capture bubble** — flip on *Settings → Quick capture → Floating
+  button* and grant "Display over other apps" once. Copy a link anywhere, tap the
+  56 dp bubble, and the download starts without opening ClipVault.
 - **Finishes the job for you** — choose what happens after a save: open the video,
   send it straight to another app, or stay quiet.
 - **Inspect before downloading** — thumbnail, title, uploader, duration, view count,
@@ -85,6 +92,10 @@ sideloading from a single, public, auditable source with checksums.
   or master channel without shipping a new APK.
 - **App self-update** straight from GitHub Releases with a SemVer comparison and a
   signer check that explains *why* an APK cannot be installed over the current one.
+- **In-app diagnostics** — crashes, engine-boot failures and download failures are
+  recorded on-device; *Settings → Diagnostics → Share* hands you a report (build,
+  device, last crash, recent events) through the normal share sheet. Nothing is
+  ever uploaded automatically.
 - **Light-first Material 3** UI with light, dark and system themes.
 - **Faster downloads** with aria2c multi-connection transfers and concurrent media fragments.
 
@@ -113,11 +124,12 @@ gradle :app:assembleRelease \
   -PversionName=1.0.0 -PversionCode=10000
 ```
 
-> This repository intentionally contains **zero binary files**: no PNG icons, no
+> The **app itself** contains zero binary assets: no PNG icons, no
 > `gradle-wrapper.jar`. The launcher icon is an Android Adaptive **Vector**
-> Drawable (`res/drawable/ic_launcher_*` + `res/mipmap-anydpi-v26/*.xml`) and the
-> workflows install Gradle 8.10.2 with `gradle/actions/setup-gradle@v5` before
-> calling `gradle …` directly.
+> Drawable (`res/drawable/ic_launcher_*` + `res/mipmap-anydpi-v26/*.xml`), and the
+> workflows install Gradle 8.10.2 with `gradle/actions/setup-gradle@v6` before
+> calling `gradle …` directly. The only PNGs in the repository are the marketing
+> assets under `store/` and `docs/assets/`, which never enter the APK.
 
 ### ABI splits
 
@@ -182,9 +194,9 @@ git push origin v1.0.0
 
 The workflow builds, signs, and attaches to the GitHub Release:
 
-- `ClipVault-1.0.0-arm64-v8a.apk`
-- `ClipVault-1.0.0-armeabi-v7a.apk`
-- `ClipVault-1.0.0-universal.apk`
+- `ClipVault-<version>-arm64-v8a.apk`
+- `ClipVault-<version>-armeabi-v7a.apk`
+- `ClipVault-<version>-universal.apk`
 - `SHA256SUMS.txt`
 
 Build time is roughly 3–5 minutes on a cold cache.
@@ -204,13 +216,27 @@ update (download → package-installer hand-off).
 
 ---
 
+## Repository metadata
+
+GitHub's **About** panel (description, website, topics) is set once by an account
+with admin rights. The build agent's token cannot change repository settings, so
+this is a one-command step you run yourself:
+
+```bash
+./scripts/setup-repo.sh
+```
+
+It sets the description, points the website at
+`https://<owner>.github.io/<repo>/`, and adds topics (`android`, `kotlin`,
+`jetpack-compose`, `video-downloader`, `offline-first`, `privacy`, …).
+
 ## The website
 
 `docs/index.html` is a single self-contained page — no build step, no framework, no
 external requests except the GitHub download links. It is published by
 `.github/workflows/pages.yml` to [the live ClipVault website](https://rauell1.github.io/clipvault/).
 
-**One-time setup:** repository **Settings → Pages → Source: GitHub Actions**,
+**One-time setup:** repository **Settings → Pages → Build and deployment → Source: GitHub Actions**,
 then push anything under `docs/`. The site lists the available APKs for every
 published version and links to the complete [GitHub Releases archive](https://github.com/rauell1/clipvault/releases).
 
@@ -240,7 +266,9 @@ clipvault/
 │   ├── ci.yml                     # Debug build on every push / PR
 │   └── release.yml                # Signed APKs + SHA256SUMS + GitHub Release
 ├── gradle/libs.versions.toml      # Single source of dependency versions
-├── scripts/setup-signing.sh       # One-time keystore + secrets helper
+├── scripts/
+│   ├── setup-signing.sh           # One-time keystore + secrets helper
+│   └── setup-repo.sh              # Fills in the GitHub "About" section + topics
 ├── .github/workflows/pages.yml    # Publishes docs/ as the project website
 ├── docs/
 │   ├── index.html                 # Static site: download, features, releases, FAQ

@@ -11,6 +11,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Quick capture bubble ("draw over other apps"). Granted in Settings, not
+         at runtime; the app never asks for it unprompted. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
     <!-- Wake lock while the native downloader runs -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
@@ -79,6 +84,15 @@
         android:extractNativeLibs="true"
         tools:targetApi="35">
 
+        <service
+            android:name=".service.QuickCaptureService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Floating capture button that reads a copied link and starts a download on user tap." />
+        </service>
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -92,11 +106,22 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- "Share to ClipVault" from X, Instagram, TikTok, LinkedIn, YouTube -->
+            <!--
+                "Share to ClipVault" from X, Instagram, TikTok, LinkedIn, YouTube,
+                browsers, YouTube Music, Spotify and anything else.
+
+                Each mimeType needs its own <data> line: Android only matches the
+                filter when one declared type matches, so listing them here is what
+                makes ClipVault appear in the share sheet for music and media apps
+                that send text/html or an audio/* link rather than text/plain.
+            -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
+                <data android:mimeType="text/html" />
+                <data android:mimeType="video/*" />
+                <data android:mimeType="audio/*" />
             </intent-filter>
 
             <!-- Long-press link -> Share -->

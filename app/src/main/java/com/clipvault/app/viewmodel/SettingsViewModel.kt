@@ -5,6 +5,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.clipvault.app.BuildConfig
 import com.clipvault.app.ClipVaultApp
+import com.clipvault.app.diagnostics.Diagnostics
+import com.clipvault.app.service.QuickCaptureService
 import com.clipvault.app.data.model.AudioFormat
 import com.clipvault.app.data.model.ReleaseInfo
 import com.clipvault.app.data.model.VideoQuality
@@ -36,6 +38,12 @@ data class SettingsUiState(
     val checkState: UpdateCheckState = UpdateCheckState.Idle,
     val updatePermissionGranted: Boolean = true,
     val installState: InstallState = InstallState.Idle,
+    /** Pref switch for the floating capture bubble. */
+    val quickCaptureEnabled: Boolean = false,
+    /** Whether the OS actually grants SYSTEM_ALERT_WINDOW right now. */
+    val overlayPermissionGranted: Boolean = false,
+    /** True when a crash or handled error has been recorded. */
+    val hasDiagnostics: Boolean = false,
 )
 
 sealed interface EngineUpdateState {
@@ -73,7 +81,12 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     init {
         viewModelScope.launch {
             store.settings.collect { settings ->
-                _state.update { it.copy(settings = settings) }
+                _state.update {
+                    it.copy(
+                        settings = settings,
+                        quickCaptureEnabled = settings.quickCaptureEnabled,
+                    )
+                }
             }
         }
         refreshEngineVersion()
@@ -98,6 +111,66 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 app.consumeLaunchUpdate()
             }
         }
+    }
+
+    /** Called on resume: overlay permission and diagnostics change outside the app. */
+    fun refreshSystemState(context: android.content.Context) {
+        _state.update {
+            it.copy(
+                overlayPermissionGranted = QuickCaptureService.canDrawOverlays(context),
+                hasDiagnostics = Diagnostics.hasReport(context),
+            )
+        }
+    }
+
+    // --- Quick capture (draw over other apps) ------------------------------
+
+    /**
+     * Turning the switch on is a two-step flow: the OS permission is granted in
+     * Settings, so we deep-link there and let refreshSystemState() pick up the
+     * result when the user comes back.
+     */
+    fun setQuickCaptureEnabled(enabled: Boolean, context: android.content.Context) {
+        if (enabled) {
+            if (!QuickCaptureService.canDrawOverlays(context)) {
+                _state.update { it.copy(quickCaptureEnabled = true) }
+                launch { store.setQuickCaptureEnabled(true) }
+                QuickCaptureService.openOverlaySettings(context)
+                return
+            }
+            _state.update { it.copy(quickCaptureEnabled = true, overlayPermissionGranted = true) }
+            launch { store.setQuickCaptureEnabled(true) }
+            QuickCaptureService.start(context)
+        } else {
+            _state.update { it.copy(quickCaptureEnabled = false) }
+            launch { store.setQuickCaptureEnabled(false) }
+            QuickCaptureService.stop(context)
+        }
+    }
+
+    /** Starts or stops the bubble to match the saved preference and permission. */
+    fun reconcileQuickCapture(context: android.content.Context) {
+        val settings = _state.value.settings
+        val granted = QuickCaptureService.canDrawOverlays(context)
+        if (settings.quickCaptureEnabled && granted) {
+            QuickCaptureService.start(context)
+        } else {
+            QuickCaptureService.stop(context)
+        }
+    }
+
+    // --- Diagnostics -------------------------------------------------------
+
+    fun shareDiagnostics(context: android.content.Context) {
+        val subject = "ClipVault diagnostic report (${BuildConfig.VERSION_NAME})"
+        Diagnostics.share(context, subject)?.let { intent ->
+            runCatching { context.startActivity(intent) }
+        }
+    }
+
+    fun clearDiagnostics(context: android.content.Context) {
+        Diagnostics.clear(context)
+        _state.update { it.copy(hasDiagnostics = false) }
     }
 
     fun refreshEngineVersion() {

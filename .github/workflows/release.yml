@@ -192,12 +192,14 @@ jobs:
             - Optional cookies.txt import for posts that need a session
             - Engine self-update and in-app app updates from this page
 
-            ### About this release channel
+            ### Why this isn't on Google Play
 
-            This GitHub build includes YouTube support. A separate **Google Play** build exists without
-            YouTube, because Play policy prohibits YouTube downloading; see
-            [`docs/PLAY_COMPLIANCE.md`](https://github.com/${{ github.repository }}/blob/main/docs/PLAY_COMPLIANCE.md).
-            This release page is the only official source for the full build.
+            Play policy prohibits apps that download from YouTube, which is a core ClipVault feature, so
+            ClipVault ships from GitHub Releases only. That also means updates are signed by this
+            repository's own key and no store review can remove the app from devices that already have it.
+
+            **Website:** https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+            **Source:** https://github.com/${{ github.repository }}
 
             ### Privacy and rights
 

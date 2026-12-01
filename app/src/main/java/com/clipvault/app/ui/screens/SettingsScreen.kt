@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Cookie
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -35,6 +36,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +52,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.clipvault.app.data.model.AudioFormat
 import com.clipvault.app.data.model.VideoQuality
 import com.clipvault.app.data.prefs.EngineChannel
@@ -79,6 +84,20 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
     val updates = state.checkState
 
     LaunchedEffect(Unit) { viewModel.refreshInstallPermission() }
+
+    // The overlay permission and the crash log both change outside the app
+    // (Settings toggle, a crash), so re-read them every time the screen resumes.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshSystemState(context)
+                viewModel.reconcileQuickCapture(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     Column(
         modifier = Modifier
@@ -223,6 +242,49 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                     style = MaterialTheme.typography.labelSmall,
                     color = ClipVaultColors.TextTertiary,
                 )
+            }
+        }
+
+        // ------------------------------------------------------ Quick capture
+        Spacer(Modifier.height(24.dp))
+        SectionLabel(text = "Quick capture")
+        SettingGroup {
+            ToggleRow(
+                icon = Icons.Rounded.Layers,
+                title = "Floating button",
+                subtitle = "Copy a link, tap the bubble, download starts. Needs \"Display over other apps\".",
+                checked = state.quickCaptureEnabled,
+                onCheckedChange = { viewModel.setQuickCaptureEnabled(it, context) },
+            )
+            if (state.quickCaptureEnabled && !state.overlayPermissionGranted) {
+                Divider()
+                InlineNotice(
+                    text = "Tap the switch again after granting \"Display over other apps\" so the bubble can appear.",
+                    tone = BannerTone.Warning,
+                    onDismiss = {},
+                )
+                Divider()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .rippleClickable {
+                            com.clipvault.app.service.QuickCaptureService.openOverlaySettings(context)
+                        }
+                        .padding(vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Open overlay settings",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = ClipVaultColors.TextPrimary,
+                    )
+                    Text(
+                        text = "Open ↗",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = ClipVaultColors.Primary,
+                    )
+                }
             }
         }
 
@@ -439,6 +501,65 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
         }
 
         // --------------------------------------------------------------- About
+        // -------------------------------------------------------- Diagnostics
+        Spacer(Modifier.height(24.dp))
+        SectionLabel(text = "Diagnostics")
+        SettingGroup {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .rippleClickable { viewModel.shareDiagnostics(context) }
+                    .padding(vertical = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Share diagnostic log",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = ClipVaultColors.TextPrimary,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = if (state.hasDiagnostics) {
+                            "A crash or error was recorded. Share it to help fix it."
+                        } else {
+                            "No errors recorded. You can still share device details."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (state.hasDiagnostics) ClipVaultColors.Warning else ClipVaultColors.TextTertiary,
+                    )
+                }
+                Text(
+                    text = "Share",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = ClipVaultColors.Primary,
+                )
+            }
+            if (state.hasDiagnostics) {
+                Divider()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .rippleClickable { viewModel.clearDiagnostics(context) }
+                        .padding(vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Clear log",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = ClipVaultColors.TextPrimary,
+                    )
+                    Text(
+                        text = "Clear",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = ClipVaultColors.TextTertiary,
+                    )
+                }
+            }
+        }
+
         Spacer(Modifier.height(24.dp))
         SectionLabel(text = "About")
         SettingGroup {
