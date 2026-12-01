@@ -27,6 +27,7 @@ fun ClipVaultRoot(
     sharedText: StateFlow<String?>,
     startTab: StateFlow<String?>,
     onSharedTextConsumed: () -> Unit,
+    onStartTabConsumed: () -> Unit = {},
 ) {
     val downloadViewModel: DownloadViewModel = viewModel()
     val historyViewModel: HistoryViewModel = viewModel()
@@ -42,7 +43,8 @@ fun ClipVaultRoot(
     }
 
     ClipVaultNavigation(
-        initialRoute = tab ?: MainActivity.TAB_DOWNLOAD,
+        requestedRoute = tab,
+        onRequestedRouteConsumed = onStartTabConsumed,
         downloadContent = { DownloadScreen(viewModel = downloadViewModel) },
         historyContent = { HistoryScreen(viewModel = historyViewModel) },
         settingsContent = { SettingsScreen(viewModel = settingsViewModel) },

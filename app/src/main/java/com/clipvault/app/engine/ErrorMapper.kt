@@ -38,7 +38,9 @@ object ErrorMapper {
             lower.contains("private") || lower.contains("you need to log in") ||
             lower.contains("cookies") || lower.contains("age-restricted") ||
             lower.contains("confirm your age") || lower.contains("members-only") ||
-            lower.contains("only available to") || lower.contains("login")
+            lower.contains("only available to") || lower.contains("login") ||
+            lower.contains("sign in") || lower.contains("http error 401") ||
+            lower.contains("unauthorized")
         ) {
             return UserFacingError(
                 headline = "This post needs a logged-in session",
@@ -60,20 +62,7 @@ object ErrorMapper {
             )
         }
 
-        // --- Network -------------------------------------------------------
-        if (lower.contains("unable to download webpage") || lower.contains("getaddrinfo") ||
-            lower.contains("timed out") || lower.contains("connection reset") ||
-            lower.contains("network is unreachable") || lower.contains("ssl") ||
-            lower.contains("certificate") || lower.contains("temporary failure in name resolution")
-        ) {
-            return UserFacingError(
-                headline = "Could not reach the source",
-                guidance = "Check your connection, disable any VPN, and try again. " +
-                    "Some networks block short-link redirects used by X, TikTok and Instagram.",
-                technical = raw,
-            )
-        }
-
+        // --- Specific HTTP status errors (must run before generic "unable to download webpage") ---
         if (lower.contains("http error 429") || lower.contains("too many requests")) {
             return UserFacingError(
                 headline = "The platform is rate limiting your IP",
@@ -101,6 +90,20 @@ object ErrorMapper {
                 guidance = "It may have been deleted or made private.",
                 technical = raw,
                 canRetry = false,
+            )
+        }
+
+        // --- Network -------------------------------------------------------
+        if (lower.contains("unable to download webpage") || lower.contains("getaddrinfo") ||
+            lower.contains("timed out") || lower.contains("connection reset") ||
+            lower.contains("network is unreachable") || lower.contains("ssl") ||
+            lower.contains("certificate") || lower.contains("temporary failure in name resolution")
+        ) {
+            return UserFacingError(
+                headline = "Could not reach the source",
+                guidance = "Check your connection, disable any VPN, and try again. " +
+                    "Some networks block short-link redirects used by X, TikTok and Instagram.",
+                technical = raw,
             )
         }
 

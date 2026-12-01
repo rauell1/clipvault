@@ -11,6 +11,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.clipvault.app.data.prefs.AppSettings
 import com.clipvault.app.engine.UrlParser
 import com.clipvault.app.ui.ClipVaultRoot
 import com.clipvault.app.ui.theme.ClipVaultTheme
@@ -63,11 +66,15 @@ class MainActivity : ComponentActivity() {
         handleIntent(intent)
 
         setContent {
-            ClipVaultTheme {
+            val settings by ClipVaultApp.get().settingsStore.settings.collectAsStateWithLifecycle(
+                initialValue = AppSettings(),
+            )
+            ClipVaultTheme(themeMode = settings.themeMode) {
                 ClipVaultRoot(
                     sharedText = sharedText,
                     startTab = startTab,
                     onSharedTextConsumed = { _sharedText.value = null },
+                    onStartTabConsumed = { _startTab.value = null },
                 )
             }
         }

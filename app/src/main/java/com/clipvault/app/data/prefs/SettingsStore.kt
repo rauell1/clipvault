@@ -45,12 +45,26 @@ enum class EngineChannel(val prefValue: String, val label: String) {
     }
 }
 
+/** Visual appearance used by the app. */
+enum class ThemeMode(val label: String) {
+    LIGHT("Light"),
+    DARK("Dark"),
+    SYSTEM("System"),
+    ;
+
+    companion object {
+        fun fromName(name: String?): ThemeMode =
+            entries.firstOrNull { it.name.equals(name, ignoreCase = true) } ?: LIGHT
+    }
+}
+
 /** Everything ClipVault persists, as one snapshot the UI can render directly. */
 data class AppSettings(
     val defaultQuality: VideoQuality = VideoQuality.AUTO,
     val audioFormat: AudioFormat = AudioFormat.M4A,
+    val themeMode: ThemeMode = ThemeMode.LIGHT,
     val wifiOnly: Boolean = false,
-    val preferAria2: Boolean = false,
+    val preferAria2: Boolean = true,
     val rateLimitKbps: Int = 0,
     val ytdlpChannel: EngineChannel = EngineChannel.STABLE,
     val autoCheckUpdates: Boolean = true,
@@ -73,6 +87,10 @@ data class AppSettings(
             if (owner.equals("YOUR_GITHUB_USERNAME", ignoreCase = true)) return null
             return "$owner/$repo"
         }
+
+    val isDefaultGithubRepo: Boolean
+        get() = githubOwner.equals(BuildConfig.GITHUB_OWNER, ignoreCase = true) &&
+            githubRepo.equals(BuildConfig.GITHUB_REPO, ignoreCase = true)
 }
 
 /**
@@ -92,6 +110,8 @@ class SettingsStore(private val context: Context) {
     suspend fun setDefaultQuality(quality: VideoQuality) = put { it[KEY_DEFAULT_QUALITY] = quality.name }
 
     suspend fun setAudioFormat(format: AudioFormat) = put { it[KEY_AUDIO_FORMAT] = format.name }
+
+    suspend fun setThemeMode(mode: ThemeMode) = put { it[KEY_THEME_MODE] = mode.name }
 
     suspend fun setWifiOnly(enabled: Boolean) = put { it[KEY_WIFI_ONLY] = enabled }
 
@@ -116,6 +136,11 @@ class SettingsStore(private val context: Context) {
             it[KEY_GITHUB_OWNER] = owner
             it[KEY_GITHUB_REPO] = repo
         }
+    }
+
+    suspend fun resetGithubRepo() = put {
+        it.remove(KEY_GITHUB_OWNER)
+        it.remove(KEY_GITHUB_REPO)
     }
 
     suspend fun setCookies(content: String?) {
@@ -164,9 +189,10 @@ class SettingsStore(private val context: Context) {
         return AppSettings(
             defaultQuality = VideoQuality.fromName(this[KEY_DEFAULT_QUALITY]),
             audioFormat = AudioFormat.fromName(this[KEY_AUDIO_FORMAT]),
+            themeMode = ThemeMode.fromName(this[KEY_THEME_MODE]),
             wifiOnly = this[KEY_WIFI_ONLY] ?: false,
             quickCaptureEnabled = this[KEY_QUICK_CAPTURE] ?: false,
-            preferAria2 = this[KEY_PREFER_ARIA2] ?: false,
+            preferAria2 = this[KEY_PREFER_ARIA2] ?: true,
             rateLimitKbps = this[KEY_RATE_LIMIT] ?: 0,
             ytdlpChannel = EngineChannel.fromPref(this[KEY_ENGINE_CHANNEL]),
             autoCheckUpdates = this[KEY_AUTO_CHECK_UPDATES] ?: true,
@@ -185,6 +211,7 @@ class SettingsStore(private val context: Context) {
     companion object {
         private val KEY_DEFAULT_QUALITY = stringPreferencesKey("default_quality")
         private val KEY_AUDIO_FORMAT = stringPreferencesKey("audio_format")
+        private val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         private val KEY_WIFI_ONLY = booleanPreferencesKey("wifi_only")
         private val KEY_QUICK_CAPTURE = booleanPreferencesKey("quick_capture")
         private val KEY_PREFER_ARIA2 = booleanPreferencesKey("prefer_aria2")

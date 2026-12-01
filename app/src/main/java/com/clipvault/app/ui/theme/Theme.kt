@@ -2,76 +2,118 @@ package com.clipvault.app.ui.theme
 
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
-
-/**
- * ClipVault is dark by design; the palette is deliberately not derived from the
- * system wallpaper so the brand stays consistent on every device.
- */
-private val ClipVaultDarkScheme = darkColorScheme(
-    primary = ClipVaultColors.Primary,
-    onPrimary = ClipVaultColors.OnPrimary,
-    primaryContainer = ClipVaultColors.PrimaryDim,
-    onPrimaryContainer = Color.White,
-    secondary = ClipVaultColors.TextSecondary,
-    onSecondary = ClipVaultColors.Background,
-    secondaryContainer = ClipVaultColors.SurfaceHigh,
-    onSecondaryContainer = ClipVaultColors.TextPrimary,
-    tertiary = ClipVaultColors.Success,
-    onTertiary = ClipVaultColors.Background,
-    background = ClipVaultColors.Background,
-    onBackground = ClipVaultColors.TextPrimary,
-    surface = ClipVaultColors.Surface,
-    onSurface = ClipVaultColors.TextPrimary,
-    surfaceVariant = ClipVaultColors.SurfaceHigh,
-    onSurfaceVariant = ClipVaultColors.TextSecondary,
-    surfaceContainer = ClipVaultColors.Surface,
-    surfaceContainerHigh = ClipVaultColors.SurfaceHigh,
-    surfaceContainerHighest = ClipVaultColors.SurfaceHighest,
-    surfaceContainerLow = ClipVaultColors.Background,
-    surfaceContainerLowest = ClipVaultColors.Background,
-    outline = ClipVaultColors.Outline,
-    outlineVariant = ClipVaultColors.OutlineFaint,
-    error = ClipVaultColors.Error,
-    onError = ClipVaultColors.Background,
-    errorContainer = ClipVaultColors.ErrorSoft,
-    onErrorContainer = ClipVaultColors.Error,
-    scrim = ClipVaultColors.Scrim,
-)
+import com.clipvault.app.data.prefs.ThemeMode
 
 @Composable
 fun ClipVaultTheme(
-    @Suppress("UNUSED_PARAMETER") darkTheme: Boolean = isSystemInDarkTheme(),
+    themeMode: ThemeMode = ThemeMode.LIGHT,
     content: @Composable () -> Unit,
 ) {
-    val colorScheme = ClipVaultDarkScheme
+    val darkTheme = when (themeMode) {
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+    }
+    val palette = if (darkTheme) ClipVaultDarkPalette else ClipVaultLightPalette
+    val colorScheme = palette.colorScheme(darkTheme)
     val view = LocalView.current
 
-    if (!view.isInEditMode) {
-        SideEffect {
-            val window = (view.context as? Activity)?.window ?: return@SideEffect
-            @Suppress("DEPRECATION")
-            run {
-                window.statusBarColor = Color.Transparent.toArgb()
-                window.navigationBarColor = Color.Transparent.toArgb()
-            }
-            WindowCompat.getInsetsController(window, view).apply {
-                isAppearanceLightStatusBars = false
-                isAppearanceLightNavigationBars = false
+    CompositionLocalProvider(LocalClipVaultPalette provides palette) {
+        if (!view.isInEditMode) {
+            SideEffect {
+                val window = (view.context as? Activity)?.window ?: return@SideEffect
+                @Suppress("DEPRECATION")
+                run {
+                    window.statusBarColor = Color.Transparent.toArgb()
+                    window.navigationBarColor = Color.Transparent.toArgb()
+                }
+                WindowCompat.getInsetsController(window, view).apply {
+                    isAppearanceLightStatusBars = !darkTheme
+                    isAppearanceLightNavigationBars = !darkTheme
+                }
             }
         }
-    }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = ClipVaultTypography,
-        content = content,
-    )
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = ClipVaultTypography,
+            content = content,
+        )
+    }
 }
+
+private fun ClipVaultPalette.colorScheme(darkTheme: Boolean): ColorScheme =
+    if (darkTheme) {
+        darkColorScheme(
+            primary = primary,
+            onPrimary = onPrimary,
+            primaryContainer = primaryDim,
+            onPrimaryContainer = onPrimary,
+            secondary = textSecondary,
+            onSecondary = background,
+            secondaryContainer = surfaceHigh,
+            onSecondaryContainer = textPrimary,
+            tertiary = success,
+            onTertiary = background,
+            background = background,
+            onBackground = textPrimary,
+            surface = surface,
+            onSurface = textPrimary,
+            surfaceVariant = surfaceHigh,
+            onSurfaceVariant = textSecondary,
+            surfaceContainer = surface,
+            surfaceContainerHigh = surfaceHigh,
+            surfaceContainerHighest = surfaceHighest,
+            surfaceContainerLow = background,
+            surfaceContainerLowest = background,
+            outline = outline,
+            outlineVariant = outlineFaint,
+            error = error,
+            onError = background,
+            errorContainer = errorSoft,
+            onErrorContainer = error,
+            scrim = scrim,
+        )
+    } else {
+        lightColorScheme(
+            primary = primary,
+            onPrimary = onPrimary,
+            primaryContainer = primaryDim,
+            onPrimaryContainer = onPrimary,
+            secondary = textSecondary,
+            onSecondary = background,
+            secondaryContainer = surfaceHigh,
+            onSecondaryContainer = textPrimary,
+            tertiary = success,
+            onTertiary = background,
+            background = background,
+            onBackground = textPrimary,
+            surface = surface,
+            onSurface = textPrimary,
+            surfaceVariant = surfaceHigh,
+            onSurfaceVariant = textSecondary,
+            surfaceContainer = surface,
+            surfaceContainerHigh = surfaceHigh,
+            surfaceContainerHighest = surfaceHighest,
+            surfaceContainerLow = background,
+            surfaceContainerLowest = background,
+            outline = outline,
+            outlineVariant = outlineFaint,
+            error = error,
+            onError = background,
+            errorContainer = errorSoft,
+            onErrorContainer = error,
+            scrim = scrim,
+        )
+    }
