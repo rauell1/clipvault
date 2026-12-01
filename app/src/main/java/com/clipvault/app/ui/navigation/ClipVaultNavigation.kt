@@ -48,7 +48,8 @@ enum class ClipVaultDestination(
 
 @Composable
 fun ClipVaultNavigation(
-    initialRoute: String = ClipVaultDestination.DOWNLOAD.route,
+    requestedRoute: String? = null,
+    onRequestedRouteConsumed: () -> Unit = {},
     downloadContent: @Composable () -> Unit,
     historyContent: @Composable () -> Unit,
     settingsContent: @Composable () -> Unit,
@@ -56,14 +57,16 @@ fun ClipVaultNavigation(
     val navController = rememberNavController()
     val tabs = remember { ClipVaultDestination.entries.toList() }
 
-    LaunchedEffect(initialRoute) {
-        if (initialRoute != ClipVaultDestination.DOWNLOAD.route) {
-            navController.navigate(initialRoute) {
+    LaunchedEffect(requestedRoute) {
+        val target = requestedRoute ?: return@LaunchedEffect
+        if (navController.currentDestination?.route != target) {
+            navController.navigate(target) {
                 popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                 launchSingleTop = true
                 restoreState = true
             }
         }
+        onRequestedRouteConsumed()
     }
 
     val backStackEntry by navController.currentBackStackEntryAsState()

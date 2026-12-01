@@ -73,6 +73,7 @@ class MainActivity : ComponentActivity() {
                     sharedText = sharedText,
                     startTab = startTab,
                     onSharedTextConsumed = { _sharedText.value = null },
+                    onStartTabConsumed = { _startTab.value = null },
                 )
             }
         }

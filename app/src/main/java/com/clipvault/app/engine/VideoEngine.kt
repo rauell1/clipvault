@@ -1,6 +1,7 @@
 package com.clipvault.app.engine
 
 import android.content.Context
+import android.net.ConnectivityManager
 import android.util.Log
 import com.clipvault.app.data.model.AudioFormat
 import com.clipvault.app.data.model.DownloadRequest
@@ -21,6 +22,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
+import java.net.Inet4Address
+import java.net.Inet6Address
 
 /**
  * Wrapper around the bundled yt-dlp / FFmpeg / aria2c binaries.
@@ -91,24 +94,38 @@ class VideoEngine(private val context: Context) {
         settings: AppSettings,
     ): Result<VideoMetadata> = withContext(Dispatchers.IO) {
         ensureInitialized().mapCatching {
-            val request = YoutubeDLRequest(url).apply {
+            fun buildRequest(forceIpv4: Boolean): YoutubeDLRequest = YoutubeDLRequest(url).apply {
                 addOption("--dump-single-json")
                 addOption("--no-warnings")
                 addOption("--no-playlist")
                 addOption("--socket-timeout", "15")
                 addOption("-R", "2")
-                addCommonOptions(settings)
+                addCommonOptions(settings, forceIpv4)
             }
 
+            val initialForceIpv4 = shouldForceIpv4()
             val response = try {
-                YoutubeDL.getInstance().execute(request)
+                YoutubeDL.getInstance().execute(buildRequest(initialForceIpv4))
             } catch (throwable: Throwable) {
-                val mapped = ErrorMapper.map(throwable, UrlParser.platformOf(url))
-                throw EngineException(mapped, throwable)
+                if (!initialForceIpv4 && isIpv6UnreachableError(throwable)) {
+                    Log.w(TAG, "fetchMetadata hit IPv6 reachability error for $url; retrying with --force-ipv4")
+                    try {
+                        YoutubeDL.getInstance().execute(buildRequest(forceIpv4 = true))
+                    } catch (retryError: Throwable) {
+                        Log.w(TAG, "fetchMetadata retry failed for $url: ${retryError.message}", retryError)
+                        val mapped = ErrorMapper.map(retryError, UrlParser.platformOf(url))
+                        throw EngineException(mapped, retryError)
+                    }
+                } else {
+                    Log.w(TAG, "fetchMetadata failed for $url: ${throwable.message}", throwable)
+                    val mapped = ErrorMapper.map(throwable, UrlParser.platformOf(url))
+                    throw EngineException(mapped, throwable)
+                }
             }
 
             val stdout = response.out.trim()
             if (stdout.isEmpty()) {
+                Log.w(TAG, "fetchMetadata returned empty stdout for $url; stderr=${response.err}")
                 val mapped = ErrorMapper.map(
                     YoutubeDLException(response.err.ifBlank { "The engine returned no data." }),
                     UrlParser.platformOf(url),
@@ -250,7 +267,7 @@ class VideoEngine(private val context: Context) {
                 append("%(title).150B [%(id)s].%(ext)s")
             }
 
-            val youtubeDlRequest = YoutubeDLRequest(request.url).apply {
+            fun buildDownloadRequest(forceIpv4: Boolean): YoutubeDLRequest = YoutubeDLRequest(request.url).apply {
                 addOption("-o", template)
                 addOption("--no-playlist")
                 addOption("--no-mtime")
@@ -259,7 +276,7 @@ class VideoEngine(private val context: Context) {
                 addOption("--retries", "3")
                 addOption("--fragment-retries", "5")
                 addOption("--concurrent-fragments", "4")
-                addCommonOptions(settings)
+                addCommonOptions(settings, forceIpv4)
 
                 when (request.kind) {
                     MediaKind.AUDIO -> {
@@ -281,23 +298,45 @@ class VideoEngine(private val context: Context) {
                 }
             }
 
+            val progressCallback: (Float, Long, String?) -> Unit = { progress, eta, line ->
+                val percent = when {
+                    progress.isNaN() || progress < 0f -> 0
+                    progress > 100f -> 100
+                    else -> progress.toInt()
+                }
+                listener.onProgress(percent, eta, line ?: "")
+            }
+
+            val initialForceIpv4 = shouldForceIpv4()
             try {
                 YoutubeDL.getInstance().execute(
-                    request = youtubeDlRequest,
+                    request = buildDownloadRequest(initialForceIpv4),
                     processId = processId,
-                ) { progress, eta, line ->
-                    val percent = when {
-                        progress.isNaN() || progress < 0f -> 0
-                        progress > 100f -> 100
-                        else -> progress.toInt()
-                    }
-                    listener.onProgress(percent, eta, line ?: "")
-                }
+                    callback = progressCallback,
+                )
             } catch (cancellation: kotlinx.coroutines.CancellationException) {
                 throw cancellation
             } catch (throwable: Throwable) {
-                val mapped = ErrorMapper.map(throwable, request.platformEnum)
-                throw EngineException(mapped, throwable)
+                if (!initialForceIpv4 && isIpv6UnreachableError(throwable)) {
+                    Log.w(TAG, "download hit IPv6 reachability error for ${request.url}; retrying with --force-ipv4")
+                    try {
+                        YoutubeDL.getInstance().execute(
+                            request = buildDownloadRequest(forceIpv4 = true),
+                            processId = processId,
+                            callback = progressCallback,
+                        )
+                    } catch (cancellation: kotlinx.coroutines.CancellationException) {
+                        throw cancellation
+                    } catch (retryError: Throwable) {
+                        Log.w(TAG, "download retry failed for ${request.url}: ${retryError.message}", retryError)
+                        val mapped = ErrorMapper.map(retryError, request.platformEnum)
+                        throw EngineException(mapped, retryError)
+                    }
+                } else {
+                    Log.w(TAG, "download failed for ${request.url}: ${throwable.message}", throwable)
+                    val mapped = ErrorMapper.map(throwable, request.platformEnum)
+                    throw EngineException(mapped, throwable)
+                }
             }
 
             val produced = newestFileIn(outputDir)
@@ -351,12 +390,65 @@ class VideoEngine(private val context: Context) {
     // Format selection
     // -----------------------------------------------------------------------
 
-    private fun YoutubeDLRequest.addCommonOptions(settings: AppSettings) {
+    private fun YoutubeDLRequest.addCommonOptions(
+        settings: AppSettings,
+        forceIpv4: Boolean,
+    ) {
+        if (forceIpv4) {
+            addOption("--force-ipv4")
+        }
         if (settings.hasCookies) {
             CookieStore.cookiesPath(context)?.let { path -> addOption("--cookies", path) }
         }
         // Note: no --no-check-certificates / custom --user-agent here on purpose.
         // Those flags are the #1 cause of silent breakage on YouTube and TikTok.
+    }
+
+    /**
+     * Returns true when the active Android network has IPv4 connectivity but no
+     * global IPv6 default route.
+     *
+     * On such networks (common on Wi-Fi routers with only link-local `fe80::`),
+     * Python's `urllib`/`requests` inside yt-dlp can still resolve AAAA records
+     * for dual-stack sites like Instagram and fail with
+     * `[Errno 101] Network is unreachable`.
+     */
+    private fun shouldForceIpv4(): Boolean = runCatching {
+        val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return false
+        val network = manager.activeNetwork ?: return false
+        val lp = manager.getLinkProperties(network) ?: return false
+
+        val hasIpv4 = lp.linkAddresses.any { linkAddr ->
+            val addr = linkAddr.address
+            addr is Inet4Address && !addr.isLoopbackAddress
+        }
+        if (!hasIpv4) return false
+
+        val hasGlobalIpv6Address = lp.linkAddresses.any { linkAddr ->
+            val addr = linkAddr.address
+            addr is Inet6Address &&
+                !addr.isLoopbackAddress &&
+                !addr.isLinkLocalAddress &&
+                !addr.isSiteLocalAddress &&
+                !addr.isAnyLocalAddress
+        }
+        val hasIpv6DefaultRoute = lp.routes.any { route ->
+            route.isDefaultRoute && route.destination.address is Inet6Address
+        }
+
+        !(hasGlobalIpv6Address && hasIpv6DefaultRoute)
+    }.getOrDefault(false)
+
+    private fun isIpv6UnreachableError(throwable: Throwable): Boolean {
+        val text = (throwable.message ?: throwable.cause?.message ?: "").lowercase()
+        return text.contains("errno 101") ||
+            text.contains("network is unreachable") ||
+            text.contains("errno 99") ||
+            text.contains("cannot assign requested address") ||
+            text.contains("errno 113") ||
+            text.contains("no route to host") ||
+            text.contains("address family not supported")
     }
 
     private fun YoutubeDLRequest.addVideoFormatSelector(quality: VideoQuality) {
