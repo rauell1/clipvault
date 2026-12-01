@@ -205,7 +205,7 @@
 
 <main id="top">
   <div class="wrap hero">
-    <div class="pill"><span class="dot"></span> Latest release <strong>v1.2.1</strong> · Android 8.0+</div>
+    <div class="pill"><span class="dot"></span> Latest release <strong>v1.2.2</strong> · Android 8.0+</div>
     <h1>Your link.<br><span class="accent">Your file. Your phone.</span></h1>
     <p class="lede">
       ClipVault saves video and audio from <strong>X, Instagram, TikTok, LinkedIn and YouTube</strong>.
@@ -219,17 +219,17 @@
         <div>
           <div class="panel-title">Download for Android</div>
           <div class="version" style="margin-top:6px">
-            v1.2.1 <span class="badge-latest">Latest</span>
+            v1.2.2 <span class="badge-latest">Latest</span>
           </div>
           <div class="meta">
             Released 1 December 2026 · <a href="#releases">all releases</a> ·
-            <a href="https://github.com/rauell1/clipvault/releases/download/v1.2.1/SHA256SUMS.txt">checksums</a>
+            <a href="https://github.com/rauell1/clipvault/releases/download/v1.2.2/SHA256SUMS.txt">checksums</a>
           </div>
         </div>
       </div>
 
       <div class="abis">
-        <a class="abi primary" href="https://github.com/rauell1/clipvault/releases/download/v1.2.1/ClipVault-1.2.1-arm64-v8a.apk">
+        <a class="abi primary" href="https://github.com/rauell1/clipvault/releases/download/v1.2.2/ClipVault-1.2.2-arm64-v8a.apk">
           <div class="abi-top">
             <span class="abi-name">arm64-v8a</span>
             <span class="tag rec">Recommended</span>
@@ -239,7 +239,7 @@
           <div class="abi-cta">Download APK →</div>
         </a>
 
-        <a class="abi" href="https://github.com/rauell1/clipvault/releases/download/v1.2.1/ClipVault-1.2.1-armeabi-v7a.apk">
+        <a class="abi" href="https://github.com/rauell1/clipvault/releases/download/v1.2.2/ClipVault-1.2.2-armeabi-v7a.apk">
           <div class="abi-top">
             <span class="abi-name">armeabi-v7a</span>
             <span class="tag alt">32-bit</span>
@@ -249,7 +249,7 @@
           <div class="abi-cta">Download APK →</div>
         </a>
 
-        <a class="abi" href="https://github.com/rauell1/clipvault/releases/download/v1.2.1/ClipVault-1.2.1-universal.apk">
+        <a class="abi" href="https://github.com/rauell1/clipvault/releases/download/v1.2.2/ClipVault-1.2.2-universal.apk">
           <div class="abi-top">
             <span class="abi-name">universal</span>
             <span class="tag alt">Fallback</span>
@@ -360,8 +360,8 @@
 
       <div class="notice" style="margin-top:22px">
         <h3>Verifying your download</h3>
-        <p>Every asset has a SHA-256 checksum in <a href="https://github.com/rauell1/clipvault/releases/download/v1.2.1/SHA256SUMS.txt" style="color:#FBBF24">SHA256SUMS.txt</a>.</p>
-        <p><code style="background:#0D0D11;border:1px solid #2A2A33;padding:2px 7px;border-radius:6px">sha256sum ClipVault-1.2.1-arm64-v8a.apk</code>. The first characters should match the line for that file.</p>
+        <p>Every asset has a SHA-256 checksum in <a href="https://github.com/rauell1/clipvault/releases/download/v1.2.2/SHA256SUMS.txt" style="color:#FBBF24">SHA256SUMS.txt</a>.</p>
+        <p><code style="background:#0D0D11;border:1px solid #2A2A33;padding:2px 7px;border-radius:6px">sha256sum ClipVault-1.2.2-arm64-v8a.apk</code>. The first characters should match the line for that file.</p>
       </div>
     </div>
   </section>
@@ -369,23 +369,23 @@
   <!-- ------------------------------ WHAT'S NEW ------------------------------ -->
   <section id="whats-new">
     <div class="wrap">
-      <h2>What's new in v1.2.1</h2>
-      <p class="sub">This release fixes network reachability on IPv4-only Wi-Fi, improves error reporting and polishes share-sheet navigation.</p>
+      <h2>What's new in v1.2.2</h2>
+      <p class="sub">Fixes the floating quick-capture overlay crash on Android and includes all v1.2.1 networking and navigation improvements.</p>
       <div class="grid">
+        <div class="card">
+          <div class="ico">◎</div>
+          <h3>Crash-free floating capture</h3>
+          <p>Rebuilt the floating quick-capture bubble as a lightweight native overlay view so enabling "Display over other apps" never crashes on startup.</p>
+        </div>
         <div class="card">
           <div class="ico">⇄</div>
           <h3>IPv4 network fallback</h3>
-          <p>Detects Wi-Fi and mobile networks without a global IPv6 route and automatically retries over IPv4 to prevent unreachable-network failures on Instagram and other platforms.</p>
-        </div>
-        <div class="card">
-          <div class="ico">!</div>
-          <h3>Clearer error messages</h3>
-          <p>HTTP 401, 403, 404 and 429 responses now show accurate login, rate-limit or availability guidance instead of generic connection errors.</p>
+          <p>Detects Wi-Fi and mobile networks without a global IPv6 route and automatically retries over IPv4 to prevent unreachable-network failures.</p>
         </div>
         <div class="card">
           <div class="ico">↗</div>
           <h3>Reliable share navigation</h3>
-          <p>Sharing a post into ClipVault always switches straight to the Download tab, even if you were last viewing History or Settings.</p>
+          <p>Sharing a post into ClipVault always switches straight to the Download tab, and HTTP 401/403/404/429 errors show clear guidance.</p>
         </div>
       </div>
     </div>
@@ -408,7 +408,19 @@
           </thead>
           <tbody>
             <tr class="cur">
-              <td><span class="vtag">v1.2.1</span><span class="chip latest">Latest</span></td>
+              <td><span class="vtag">v1.2.2</span><span class="chip latest">Latest</span></td>
+              <td style="color:#9A9AA8">1 Dec 2026</td>
+              <td>
+                <div class="rel-actions">
+                  <a href="https://github.com/rauell1/clipvault/releases/download/v1.2.2/ClipVault-1.2.2-arm64-v8a.apk">arm64-v8a</a>
+                  <a href="https://github.com/rauell1/clipvault/releases/download/v1.2.2/ClipVault-1.2.2-armeabi-v7a.apk">armeabi-v7a</a>
+                  <a href="https://github.com/rauell1/clipvault/releases/download/v1.2.2/ClipVault-1.2.2-universal.apk">universal</a>
+                  <a href="https://github.com/rauell1/clipvault/releases/download/v1.2.2/SHA256SUMS.txt">checksums</a>
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td><span class="vtag">v1.2.1</span><span class="chip old">Previous</span></td>
               <td style="color:#9A9AA8">1 Dec 2026</td>
               <td>
                 <div class="rel-actions">

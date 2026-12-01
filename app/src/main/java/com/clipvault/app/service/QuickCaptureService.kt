@@ -8,7 +8,9 @@ import android.app.Service
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
@@ -18,18 +20,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ContentPaste
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.unit.dp
+import android.widget.ImageView
 import androidx.core.app.NotificationCompat
 import com.clipvault.app.MainActivity
 import com.clipvault.app.R
@@ -39,8 +30,6 @@ import com.clipvault.app.data.model.MediaKind
 import com.clipvault.app.data.model.VideoQuality
 import com.clipvault.app.data.prefs.SettingsStore
 import com.clipvault.app.engine.UrlParser
-import com.clipvault.app.ui.theme.ClipVaultColors
-import com.clipvault.app.ui.theme.ClipVaultTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -193,15 +182,31 @@ class QuickCaptureService : Service() {
             y = resources.displayMetrics.heightPixels / 3
         }
 
-        val root = ComposeView(this).apply {
-            setContent {
-                ClipVaultTheme {
-                    CaptureBubble(onClick = { captureFromClipboard() })
-                }
-            }
+        val density = resources.displayMetrics.density
+        val iconPadding = (16 * density).toInt()
+        val bubbleBackground = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.parseColor("#6C5CFF"))
         }
-        val container = FrameLayout(this).apply { addView(root) }
-        container.setOnTouchListener(DragTouchListener(params, sizePx))
+        val iconView = ImageView(this).apply {
+            setImageResource(R.drawable.ic_stat_download)
+            setColorFilter(Color.WHITE)
+            setPadding(iconPadding, iconPadding, iconPadding, iconPadding)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "Grab copied link"
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            )
+        }
+        val container = FrameLayout(this).apply {
+            background = bubbleBackground
+            elevation = 8 * density
+            isClickable = true
+            addView(iconView)
+            setOnClickListener { captureFromClipboard() }
+            setOnTouchListener(DragTouchListener(params, sizePx))
+        }
 
         runCatching { manager.addView(container, params) }
             .onFailure { Log.e(TAG, "Could not add the capture bubble", it) }
@@ -362,29 +367,6 @@ class QuickCaptureService : Service() {
                     ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 )
             }
-        }
-    }
-}
-
-/** The floating button itself. Small, round, always legible on any background. */
-@Composable
-private fun CaptureBubble(onClick: () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(28.dp),
-        color = ClipVaultColors.Primary,
-        shadowElevation = 8.dp,
-        onClick = onClick,
-    ) {
-        Box(
-            modifier = Modifier.size(56.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.ContentPaste,
-                contentDescription = "Grab copied link",
-                tint = ClipVaultColors.OnPrimary,
-                modifier = Modifier.size(24.dp),
-            )
         }
     }
 }
