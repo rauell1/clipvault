@@ -87,7 +87,10 @@ class QuickCaptureService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
-            stopSelf()
+            scope.launch {
+                runCatching { settingsStore.setQuickCaptureEnabled(false) }
+                stopSelf()
+            }
             return START_NOT_STICKY
         }
         if (!canDrawOverlays(this)) {
@@ -255,6 +258,21 @@ class QuickCaptureService : Service() {
     // -----------------------------------------------------------------------
 
     private fun captureFromClipboard() {
+        // Android 10+ restricts clipboard reads to the focused app. Bring
+        // MainActivity to focus so it can read the clipboard reliably.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val intent = Intent(this, MainActivity::class.java).apply {
+                putExtra(MainActivity.EXTRA_QUICK_CAPTURE, true)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            }
+            runCatching { startActivity(intent) }
+                .onFailure {
+                    Log.w(TAG, "Could not launch MainActivity for clipboard capture", it)
+                    notifyCaptureFailed()
+                }
+            return
+        }
+
         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         val text = runCatching { clipboard?.primaryClip?.getItemAt(0)?.text?.toString() }.getOrNull()
         val parsed = UrlParser.extract(text)

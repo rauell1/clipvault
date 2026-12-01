@@ -81,7 +81,12 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     init {
         viewModelScope.launch {
             store.settings.collect { settings ->
-                _state.update { it.copy(settings = settings) }
+                _state.update {
+                    it.copy(
+                        settings = settings,
+                        quickCaptureEnabled = settings.quickCaptureEnabled,
+                    )
+                }
             }
         }
         refreshEngineVersion()

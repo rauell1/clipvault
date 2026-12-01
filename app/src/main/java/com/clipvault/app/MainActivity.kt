@@ -39,6 +39,7 @@ class MainActivity : ComponentActivity() {
     val startTab: StateFlow<String?> = _startTab.asStateFlow()
 
     private var notificationPermissionRequested = false
+    private var pendingClipboardCapture = false
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -92,6 +93,26 @@ class MainActivity : ComponentActivity() {
         handleIntent(intent)
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && pendingClipboardCapture) {
+            readClipboardForQuickCapture()
+        }
+    }
+
+    private fun readClipboardForQuickCapture() {
+        pendingClipboardCapture = false
+        val clipboard = getSystemService(android.content.ClipboardManager::class.java)
+        val text = runCatching { clipboard?.primaryClip?.getItemAt(0)?.text?.toString() }.getOrNull()
+        val parsed = UrlParser.extract(text)
+        if (parsed != null) {
+            _sharedText.value = parsed.url
+            _startTab.value = TAB_DOWNLOAD
+        } else {
+            Toast.makeText(this, R.string.capture_empty, Toast.LENGTH_SHORT).show()
+        }
+    }
+
     /**
      * Pulls the most useful string out of a share payload.
      *
@@ -110,11 +131,20 @@ class MainActivity : ComponentActivity() {
         return candidates.firstOrNull { candidate ->
             // A usable payload must contain something link-shaped.
             UrlParser.extract(candidate) != null
-        } ?: candidates.firstOrNull { it.isNotBlank() }
+        }
     }
 
     private fun handleIntent(intent: Intent?) {
         if (intent == null) return
+        if (intent.getBooleanExtra(EXTRA_QUICK_CAPTURE, false)) {
+            _startTab.value = TAB_DOWNLOAD
+            intent.removeExtra(EXTRA_QUICK_CAPTURE)
+            pendingClipboardCapture = true
+            if (hasWindowFocus()) {
+                readClipboardForQuickCapture()
+            }
+            return
+        }
         if (intent.getBooleanExtra(EXTRA_SHORTCUT_PASTE, false)) {
             _startTab.value = TAB_DOWNLOAD
             intent.removeExtra(EXTRA_SHORTCUT_PASTE)
@@ -166,6 +196,7 @@ class MainActivity : ComponentActivity() {
         private const val ACTION_CONSUMED = "com.clipvault.app.action.CONSUMED"
 
         const val EXTRA_SHORTCUT_PASTE = "clipvault.shortcut.paste"
+        const val EXTRA_QUICK_CAPTURE = "clipvault.quick.capture"
         const val EXTRA_NAVIGATE_TO = "clipvault.navigate.to"
 
         const val TAB_DOWNLOAD = "download"
