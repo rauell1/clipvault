@@ -104,7 +104,7 @@ fun DownloadScreen(viewModel: DownloadViewModel) {
         HeadlineTitle(
             eyebrow = "CLIPVAULT",
             title = "Paste a link.\nGet the file.",
-            subtitle = "X, Instagram, TikTok, LinkedIn and YouTube — saved straight to your gallery.",
+            subtitle = "X, Instagram, Threads, TikTok, LinkedIn, YouTube and more — saved straight to your gallery.",
         )
 
         Spacer(Modifier.height(22.dp))

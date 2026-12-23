@@ -33,6 +33,16 @@ enum class Platform(
         ),
         extractorKeys = setOf("instagram"),
     ),
+    THREADS(
+        displayName = "Threads",
+        shortName = "Threads",
+        brandColor = 0xFF7C3AED,
+        hosts = setOf(
+            "threads.com", "www.threads.com",
+            "threads.net", "www.threads.net",
+        ),
+        extractorKeys = setOf("threads"),
+    ),
     TIKTOK(
         displayName = "TikTok",
         shortName = "TT",
@@ -77,7 +87,7 @@ enum class Platform(
 
     companion object {
         /** Platforms shown in the "supported" row, in brand order. */
-        val primary: List<Platform> = listOf(X, INSTAGRAM, TIKTOK, LINKEDIN, YOUTUBE)
+        val primary: List<Platform> = listOf(X, INSTAGRAM, THREADS, TIKTOK, LINKEDIN, YOUTUBE)
 
         fun fromHost(host: String?): Platform {
             val normalized = host?.lowercase()?.removePrefix("www.") ?: return OTHER

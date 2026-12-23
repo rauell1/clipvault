@@ -24,6 +24,7 @@ import org.json.JSONObject
 import java.io.File
 import java.net.Inet4Address
 import java.net.Inet6Address
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Wrapper around the bundled yt-dlp / FFmpeg / aria2c binaries.
@@ -40,6 +41,7 @@ class VideoEngine(private val context: Context) {
 
     private val engineDir: File = File(context.filesDir, "clipvault-downloads")
     private val cacheDir: File = File(context.cacheDir, "work")
+    private val directResults = ConcurrentHashMap<String, DirectMediaExtractor.DirectMediaResult>()
 
     @Volatile
     private var initError: Throwable? = null
@@ -93,34 +95,53 @@ class VideoEngine(private val context: Context) {
         url: String,
         settings: AppSettings,
     ): Result<VideoMetadata> = withContext(Dispatchers.IO) {
+        val detectedPlatform = UrlParser.platformOf(url)
+        if (detectedPlatform == Platform.THREADS) {
+            return@withContext runCatching {
+                val direct = DirectMediaExtractor.extractThreads(url)
+                directResults[url] = direct
+                directResults[direct.metadata.webpageUrl] = direct
+                direct.metadata
+            }.recoverCatching { throwable ->
+                Log.w(TAG, "Direct Threads fetchMetadata failed for $url: ${throwable.message}", throwable)
+                val mapped = ErrorMapper.map(throwable, Platform.THREADS)
+                throw EngineException(mapped, throwable)
+            }
+        }
+
         ensureInitialized().mapCatching {
-            fun buildRequest(forceIpv4: Boolean): YoutubeDLRequest = YoutubeDLRequest(url).apply {
+            fun buildRequest(
+                forceIpv4: Boolean,
+                extractorArgs: String? = null,
+            ): YoutubeDLRequest = YoutubeDLRequest(url).apply {
                 addOption("--dump-single-json")
                 addOption("--no-warnings")
                 addOption("--no-playlist")
                 addOption("--socket-timeout", "15")
                 addOption("-R", "2")
+                if (!extractorArgs.isNullOrBlank()) {
+                    addOption("--extractor-args", extractorArgs)
+                }
                 addCommonOptions(settings, forceIpv4)
             }
 
             val initialForceIpv4 = shouldForceIpv4()
             val response = try {
-                YoutubeDL.getInstance().execute(buildRequest(initialForceIpv4))
+                executeFetchWithFallbacks(url, detectedPlatform, settings, initialForceIpv4, ::buildRequest)
             } catch (throwable: Throwable) {
-                if (!initialForceIpv4 && isIpv6UnreachableError(throwable)) {
-                    Log.w(TAG, "fetchMetadata hit IPv6 reachability error for $url; retrying with --force-ipv4")
-                    try {
-                        YoutubeDL.getInstance().execute(buildRequest(forceIpv4 = true))
-                    } catch (retryError: Throwable) {
-                        Log.w(TAG, "fetchMetadata retry failed for $url: ${retryError.message}", retryError)
-                        val mapped = ErrorMapper.map(retryError, UrlParser.platformOf(url))
-                        throw EngineException(mapped, retryError)
+                if (!settings.hasCookies &&
+                    detectedPlatform == Platform.INSTAGRAM &&
+                    isAuthOrRateLimitError(throwable)
+                ) {
+                    DirectMediaExtractor.extractInstagramEmbedFallback(url)?.let { fallback ->
+                        directResults[url] = fallback
+                        directResults[fallback.metadata.webpageUrl] = fallback
+                        return@mapCatching fallback.metadata
                     }
-                } else {
-                    Log.w(TAG, "fetchMetadata failed for $url: ${throwable.message}", throwable)
-                    val mapped = ErrorMapper.map(throwable, UrlParser.platformOf(url))
-                    throw EngineException(mapped, throwable)
                 }
+                Log.w(TAG, "fetchMetadata failed for $url: ${throwable.message}", throwable)
+                val mapped = ErrorMapper.map(throwable, detectedPlatform)
+                throw EngineException(mapped, throwable)
             }
 
             val stdout = response.out.trim()
@@ -259,7 +280,7 @@ class VideoEngine(private val context: Context) {
         outputDir: File,
         listener: ProgressListener,
     ): Result<DownloadedMedia> = withContext(Dispatchers.IO) {
-        ensureInitialized().mapCatching {
+        runCatching {
             outputDir.mkdirs()
             val template = buildString {
                 append(outputDir.absolutePath)
@@ -267,7 +288,30 @@ class VideoEngine(private val context: Context) {
                 append("%(title).150B [%(id)s].%(ext)s")
             }
 
-            fun buildDownloadRequest(forceIpv4: Boolean): YoutubeDLRequest = YoutubeDLRequest(request.url).apply {
+            val cachedDirect = directResults[request.url]
+            if (request.platformEnum == Platform.THREADS || cachedDirect != null) {
+                val direct = cachedDirect
+                    ?: DirectMediaExtractor.extractThreads(request.url).also {
+                        directResults[request.url] = it
+                    }
+                val directUrl = direct.urlForQuality(request.quality)
+                return@runCatching downloadFromDirectUrl(
+                    directUrl = directUrl,
+                    request = request,
+                    settings = settings,
+                    processId = processId,
+                    outputDir = outputDir,
+                    template = template,
+                    listener = listener,
+                )
+            }
+
+            ensureInitialized().getOrThrow()
+
+            fun buildDownloadRequest(
+                forceIpv4: Boolean,
+                extractorArgs: String? = null,
+            ): YoutubeDLRequest = YoutubeDLRequest(request.url).apply {
                 addOption("-o", template)
                 addOption("--no-playlist")
                 addOption("--no-mtime")
@@ -276,6 +320,9 @@ class VideoEngine(private val context: Context) {
                 addOption("--retries", "3")
                 addOption("--fragment-retries", "5")
                 addOption("--concurrent-fragments", "4")
+                if (!extractorArgs.isNullOrBlank()) {
+                    addOption("--extractor-args", extractorArgs)
+                }
                 addCommonOptions(settings, forceIpv4)
 
                 when (request.kind) {
@@ -309,34 +356,38 @@ class VideoEngine(private val context: Context) {
 
             val initialForceIpv4 = shouldForceIpv4()
             try {
-                YoutubeDL.getInstance().execute(
-                    request = buildDownloadRequest(initialForceIpv4),
+                executeDownloadWithFallbacks(
+                    request = request,
+                    settings = settings,
                     processId = processId,
-                    callback = progressCallback,
+                    initialForceIpv4 = initialForceIpv4,
+                    buildRequest = ::buildDownloadRequest,
+                    progressCallback = progressCallback,
                 )
             } catch (cancellation: kotlinx.coroutines.CancellationException) {
                 throw cancellation
             } catch (throwable: Throwable) {
-                if (!initialForceIpv4 && isIpv6UnreachableError(throwable)) {
-                    Log.w(TAG, "download hit IPv6 reachability error for ${request.url}; retrying with --force-ipv4")
-                    try {
-                        YoutubeDL.getInstance().execute(
-                            request = buildDownloadRequest(forceIpv4 = true),
+                if (!settings.hasCookies &&
+                    request.platformEnum == Platform.INSTAGRAM &&
+                    isAuthOrRateLimitError(throwable)
+                ) {
+                    val fallback = DirectMediaExtractor.extractInstagramEmbedFallback(request.url)
+                    if (fallback != null) {
+                        directResults[request.url] = fallback
+                        return@runCatching downloadFromDirectUrl(
+                            directUrl = fallback.urlForQuality(request.quality),
+                            request = request,
+                            settings = settings,
                             processId = processId,
-                            callback = progressCallback,
+                            outputDir = outputDir,
+                            template = template,
+                            listener = listener,
                         )
-                    } catch (cancellation: kotlinx.coroutines.CancellationException) {
-                        throw cancellation
-                    } catch (retryError: Throwable) {
-                        Log.w(TAG, "download retry failed for ${request.url}: ${retryError.message}", retryError)
-                        val mapped = ErrorMapper.map(retryError, request.platformEnum)
-                        throw EngineException(mapped, retryError)
                     }
-                } else {
-                    Log.w(TAG, "download failed for ${request.url}: ${throwable.message}", throwable)
-                    val mapped = ErrorMapper.map(throwable, request.platformEnum)
-                    throw EngineException(mapped, throwable)
                 }
+                Log.w(TAG, "download failed for ${request.url}: ${throwable.message}", throwable)
+                val mapped = ErrorMapper.map(throwable, request.platformEnum)
+                throw EngineException(mapped, throwable)
             }
 
             val produced = newestFileIn(outputDir)
@@ -357,6 +408,190 @@ class VideoEngine(private val context: Context) {
                 },
             )
         }
+    }
+
+    private suspend fun downloadFromDirectUrl(
+        directUrl: String,
+        request: DownloadRequest,
+        settings: AppSettings,
+        processId: String,
+        outputDir: File,
+        template: String,
+        listener: ProgressListener,
+    ): DownloadedMedia {
+        if (request.kind == MediaKind.VIDEO) {
+            val safeTitle = request.title
+                .replace(Regex("""[\\/:*?"<>|\r\n]+"""), " ")
+                .trim()
+                .take(80)
+                .ifBlank { request.platformEnum.displayName }
+            val idSuffix = request.mediaId?.takeIf { it.isNotBlank() }?.let { " [$it]" } ?: ""
+            val targetFile = File(outputDir, "$safeTitle$idSuffix.mp4")
+            try {
+                DirectMediaExtractor.downloadDirect(
+                    videoUrl = directUrl,
+                    outputFile = targetFile,
+                    listener = listener,
+                    rateLimitKbps = settings.rateLimitKbps,
+                )
+            } catch (cancellation: kotlinx.coroutines.CancellationException) {
+                throw cancellation
+            } catch (throwable: Throwable) {
+                throw EngineException(ErrorMapper.map(throwable, request.platformEnum), throwable)
+            }
+            return DownloadedMedia(
+                file = targetFile,
+                kind = MediaKind.VIDEO,
+                mimeType = "video/mp4",
+                extension = "mp4",
+            )
+        }
+
+        ensureInitialized().getOrThrow()
+        val audioRequest = YoutubeDLRequest(directUrl).apply {
+            addOption("-o", template)
+            addOption("--no-playlist")
+            addOption("--no-warnings")
+            addOption("-x")
+            addOption("--audio-format", request.audioFormat.extension)
+            addOption("--audio-quality", "0")
+            addAudioFormatSorter(request.audioFormat)
+            addCommonOptions(settings, shouldForceIpv4())
+            if (settings.rateLimitKbps > 0) {
+                addOption("-r", "${settings.rateLimitKbps}K")
+            }
+        }
+        try {
+            YoutubeDL.getInstance().execute(audioRequest, processId) { progress, eta, line ->
+                val percent = when {
+                    progress.isNaN() || progress < 0f -> 0
+                    progress > 100f -> 100
+                    else -> progress.toInt()
+                }
+                listener.onProgress(percent, eta, line ?: "")
+            }
+        } catch (cancellation: kotlinx.coroutines.CancellationException) {
+            throw cancellation
+        } catch (throwable: Throwable) {
+            throw EngineException(ErrorMapper.map(throwable, request.platformEnum), throwable)
+        }
+        val produced = newestFileIn(outputDir)
+            ?: throw EngineException(
+                ErrorMapper.map(IllegalStateException("The engine finished but produced no file."), request.platformEnum),
+                null,
+            )
+        return DownloadedMedia(
+            file = produced,
+            kind = MediaKind.AUDIO,
+            mimeType = mimeTypeFor(request, produced),
+            extension = produced.extension.lowercase().ifBlank { request.audioFormat.extension },
+        )
+    }
+
+    private fun executeFetchWithFallbacks(
+        url: String,
+        platform: Platform,
+        settings: AppSettings,
+        initialForceIpv4: Boolean,
+        buildRequest: (Boolean, String?) -> YoutubeDLRequest,
+    ): com.yausername.youtubedl_android.YoutubeDLResponse {
+        var useIpv4 = initialForceIpv4
+        return try {
+            YoutubeDL.getInstance().execute(buildRequest(useIpv4, null))
+        } catch (firstError: Throwable) {
+            var lastError = firstError
+            if (!useIpv4 && isIpv6UnreachableError(firstError)) {
+                Log.w(TAG, "fetchMetadata hit IPv6 reachability error for $url; retrying with --force-ipv4")
+                useIpv4 = true
+                try {
+                    return YoutubeDL.getInstance().execute(buildRequest(true, null))
+                } catch (ipv4Error: Throwable) {
+                    lastError = ipv4Error
+                }
+            }
+            val fallbackArgs = if (!settings.hasCookies && isAuthOrRateLimitError(lastError)) {
+                loginFreeExtractorArgs(platform)
+            } else {
+                null
+            }
+            if (fallbackArgs != null) {
+                Log.w(TAG, "fetchMetadata hit auth/bot wall for $url; retrying login-free args=$fallbackArgs")
+                return YoutubeDL.getInstance().execute(buildRequest(useIpv4, fallbackArgs))
+            }
+            throw lastError
+        }
+    }
+
+    private fun executeDownloadWithFallbacks(
+        request: DownloadRequest,
+        settings: AppSettings,
+        processId: String,
+        initialForceIpv4: Boolean,
+        buildRequest: (Boolean, String?) -> YoutubeDLRequest,
+        progressCallback: (Float, Long, String?) -> Unit,
+    ) {
+        var useIpv4 = initialForceIpv4
+        try {
+            YoutubeDL.getInstance().execute(
+                request = buildRequest(useIpv4, null),
+                processId = processId,
+                callback = progressCallback,
+            )
+        } catch (cancellation: kotlinx.coroutines.CancellationException) {
+            throw cancellation
+        } catch (firstError: Throwable) {
+            var lastError = firstError
+            if (!useIpv4 && isIpv6UnreachableError(firstError)) {
+                Log.w(TAG, "download hit IPv6 reachability error for ${request.url}; retrying with --force-ipv4")
+                useIpv4 = true
+                try {
+                    YoutubeDL.getInstance().execute(
+                        request = buildRequest(true, null),
+                        processId = processId,
+                        callback = progressCallback,
+                    )
+                    return
+                } catch (cancellation: kotlinx.coroutines.CancellationException) {
+                    throw cancellation
+                } catch (ipv4Error: Throwable) {
+                    lastError = ipv4Error
+                }
+            }
+            val fallbackArgs = if (!settings.hasCookies && isAuthOrRateLimitError(lastError)) {
+                loginFreeExtractorArgs(request.platformEnum)
+            } else {
+                null
+            }
+            if (fallbackArgs != null) {
+                Log.w(TAG, "download hit auth/bot wall for ${request.url}; retrying login-free args=$fallbackArgs")
+                YoutubeDL.getInstance().execute(
+                    request = buildRequest(useIpv4, fallbackArgs),
+                    processId = processId,
+                    callback = progressCallback,
+                )
+                return
+            }
+            throw lastError
+        }
+    }
+
+    private fun loginFreeExtractorArgs(platform: Platform): String? = when (platform) {
+        Platform.YOUTUBE -> "youtube:player_client=android_vr,ios,web"
+        Platform.TIKTOK -> "tiktok:api_hostname=api22-normal-c-useast2a.tiktokv.com"
+        else -> null
+    }
+
+    private fun isAuthOrRateLimitError(throwable: Throwable): Boolean {
+        val text = (throwable.message ?: throwable.cause?.message ?: "").lowercase()
+        return text.contains("login required") ||
+            text.contains("sign in") ||
+            text.contains("cookies") ||
+            text.contains("captcha") ||
+            text.contains("bot") ||
+            text.contains("http error 401") ||
+            text.contains("http error 403") ||
+            text.contains("http error 429") ||
+            text.contains("requested content is not available")
     }
 
     fun cancel(processId: String): Boolean =

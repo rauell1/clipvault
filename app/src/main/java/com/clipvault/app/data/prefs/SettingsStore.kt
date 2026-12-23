@@ -73,7 +73,7 @@ data class AppSettings(
     val githubRepo: String = BuildConfig.GITHUB_REPO,
     val hasCookies: Boolean = false,
     val onboarded: Boolean = false,
-    val updateEngineOnLaunch: Boolean = false,
+    val updateEngineOnLaunch: Boolean = true,
     /** Floating "grab copied link" bubble; needs SYSTEM_ALERT_WINDOW. */
     val quickCaptureEnabled: Boolean = false,
     val lastEngineUpdateCheckEpochMs: Long = 0L,
@@ -203,7 +203,7 @@ class SettingsStore(private val context: Context) {
             githubRepo = repo,
             hasCookies = !cookies.isNullOrBlank(),
             onboarded = this[KEY_ONBOARDED] ?: false,
-            updateEngineOnLaunch = this[KEY_UPDATE_ENGINE_ON_LAUNCH] ?: false,
+            updateEngineOnLaunch = this[KEY_UPDATE_ENGINE_ON_LAUNCH] ?: true,
             lastEngineUpdateCheckEpochMs = this[KEY_LAST_ENGINE_UPDATE_CHECK] ?: 0L,
         )
     }

@@ -137,7 +137,7 @@ object ErrorMapper {
         if (lower.contains("unsupported url") || httpsRequired) {
             return UserFacingError(
                 headline = "Unsupported link",
-                guidance = "ClipVault supports X, Instagram, TikTok, LinkedIn and YouTube posts.",
+                guidance = "ClipVault supports X, Instagram, Threads, TikTok, LinkedIn, YouTube and other public video links.",
                 technical = raw,
                 canRetry = false,
             )
@@ -182,6 +182,8 @@ object ErrorMapper {
         Platform.INSTAGRAM ->
             "Instagram only serves most media to logged-in users. Export cookies.txt from a browser where " +
                 "you are signed in and paste it under Settings → Cookie import."
+        Platform.THREADS ->
+            "This Threads post may be private or restricted. Public Threads videos download without signing in."
         Platform.TIKTOK ->
             "TikTok may be asking for a captcha. Try again in a minute, or import cookies from a browser " +
                 "where you are signed in (Settings → Cookie import)."

@@ -37,6 +37,7 @@ fun PlatformBadge(
     val label = when (platform) {
         Platform.X -> "𝕏"
         Platform.INSTAGRAM -> "IG"
+        Platform.THREADS -> "@"
         Platform.TIKTOK -> "♪"
         Platform.LINKEDIN -> "in"
         Platform.YOUTUBE -> "▶"
@@ -104,6 +105,7 @@ fun PlatformChip(
         val label = when (platform) {
             Platform.X -> "𝕏"
             Platform.INSTAGRAM -> "IG"
+            Platform.THREADS -> "@"
             Platform.TIKTOK -> "♪"
             Platform.LINKEDIN -> "in"
             Platform.YOUTUBE -> "▶"
