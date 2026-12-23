@@ -41,7 +41,7 @@ class VideoEngine(private val context: Context) {
 
     private val engineDir: File = File(context.filesDir, "clipvault-downloads")
     private val cacheDir: File = File(context.cacheDir, "work")
-    private val directVideoUrls = ConcurrentHashMap<String, String>()
+    private val directResults = ConcurrentHashMap<String, DirectMediaExtractor.DirectMediaResult>()
 
     @Volatile
     private var initError: Throwable? = null
@@ -99,8 +99,8 @@ class VideoEngine(private val context: Context) {
         if (detectedPlatform == Platform.THREADS) {
             return@withContext runCatching {
                 val direct = DirectMediaExtractor.extractThreads(url)
-                directVideoUrls[url] = direct.videoUrl
-                directVideoUrls[direct.metadata.webpageUrl] = direct.videoUrl
+                directResults[url] = direct
+                directResults[direct.metadata.webpageUrl] = direct
                 direct.metadata
             }.recoverCatching { throwable ->
                 Log.w(TAG, "Direct Threads fetchMetadata failed for $url: ${throwable.message}", throwable)
@@ -134,8 +134,8 @@ class VideoEngine(private val context: Context) {
                     isAuthOrRateLimitError(throwable)
                 ) {
                     DirectMediaExtractor.extractInstagramEmbedFallback(url)?.let { fallback ->
-                        directVideoUrls[url] = fallback.videoUrl
-                        directVideoUrls[fallback.metadata.webpageUrl] = fallback.videoUrl
+                        directResults[url] = fallback
+                        directResults[fallback.metadata.webpageUrl] = fallback
                         return@mapCatching fallback.metadata
                     }
                 }
@@ -288,12 +288,13 @@ class VideoEngine(private val context: Context) {
                 append("%(title).150B [%(id)s].%(ext)s")
             }
 
-            val cachedDirectUrl = directVideoUrls[request.url]
-            if (request.platformEnum == Platform.THREADS || cachedDirectUrl != null) {
-                val directUrl = cachedDirectUrl
+            val cachedDirect = directResults[request.url]
+            if (request.platformEnum == Platform.THREADS || cachedDirect != null) {
+                val direct = cachedDirect
                     ?: DirectMediaExtractor.extractThreads(request.url).also {
-                        directVideoUrls[request.url] = it.videoUrl
-                    }.videoUrl
+                        directResults[request.url] = it
+                    }
+                val directUrl = direct.urlForQuality(request.quality)
                 return@runCatching downloadFromDirectUrl(
                     directUrl = directUrl,
                     request = request,
@@ -372,9 +373,9 @@ class VideoEngine(private val context: Context) {
                 ) {
                     val fallback = DirectMediaExtractor.extractInstagramEmbedFallback(request.url)
                     if (fallback != null) {
-                        directVideoUrls[request.url] = fallback.videoUrl
+                        directResults[request.url] = fallback
                         return@runCatching downloadFromDirectUrl(
-                            directUrl = fallback.videoUrl,
+                            directUrl = fallback.urlForQuality(request.quality),
                             request = request,
                             settings = settings,
                             processId = processId,
@@ -427,7 +428,12 @@ class VideoEngine(private val context: Context) {
             val idSuffix = request.mediaId?.takeIf { it.isNotBlank() }?.let { " [$it]" } ?: ""
             val targetFile = File(outputDir, "$safeTitle$idSuffix.mp4")
             try {
-                DirectMediaExtractor.downloadDirect(directUrl, targetFile, listener)
+                DirectMediaExtractor.downloadDirect(
+                    videoUrl = directUrl,
+                    outputFile = targetFile,
+                    listener = listener,
+                    rateLimitKbps = settings.rateLimitKbps,
+                )
             } catch (cancellation: kotlinx.coroutines.CancellationException) {
                 throw cancellation
             } catch (throwable: Throwable) {
@@ -451,6 +457,9 @@ class VideoEngine(private val context: Context) {
             addOption("--audio-quality", "0")
             addAudioFormatSorter(request.audioFormat)
             addCommonOptions(settings, shouldForceIpv4())
+            if (settings.rateLimitKbps > 0) {
+                addOption("-r", "${settings.rateLimitKbps}K")
+            }
         }
         try {
             YoutubeDL.getInstance().execute(audioRequest, processId) { progress, eta, line ->

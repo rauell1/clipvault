@@ -2,7 +2,9 @@ package com.clipvault.app.engine
 
 import com.clipvault.app.data.model.Platform
 import com.clipvault.app.data.model.VideoMetadata
+import com.clipvault.app.data.model.VideoQuality
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -28,7 +30,17 @@ object DirectMediaExtractor {
         val metadata: VideoMetadata,
         val videoUrl: String,
         val variants: List<VideoVariant> = emptyList(),
-    )
+    ) {
+        fun urlForQuality(quality: VideoQuality): String {
+            val maxHeight = quality.maxHeight ?: return videoUrl
+            if (variants.isEmpty()) return videoUrl
+            val matching = variants.filter { it.height in 1..maxHeight }
+            return (matching.maxByOrNull { it.height }
+                ?: variants.minByOrNull { if (it.height > 0) it.height else Int.MAX_VALUE })
+                ?.url
+                ?: videoUrl
+        }
+    }
 
     private const val USER_AGENT =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
@@ -155,6 +167,7 @@ object DirectMediaExtractor {
         videoUrl: String,
         outputFile: File,
         listener: VideoEngine.ProgressListener,
+        rateLimitKbps: Int = 0,
     ): File {
         val request = Request.Builder()
             .url(videoUrl)
@@ -169,6 +182,8 @@ object DirectMediaExtractor {
             val totalBytes = body.contentLength()
             var downloaded = 0L
             var lastPercent = -1
+            val startNanos = System.nanoTime()
+            val bytesPerSecondLimit = if (rateLimitKbps > 0) rateLimitKbps.toLong() * 1024L else 0L
 
             outputFile.parentFile?.mkdirs()
             body.byteStream().use { input ->
@@ -180,6 +195,12 @@ object DirectMediaExtractor {
                         if (read == -1) break
                         output.write(buffer, 0, read)
                         downloaded += read
+                        if (bytesPerSecondLimit > 0L) {
+                            val expectedMs = (downloaded * 1000L) / bytesPerSecondLimit
+                            val elapsedMs = (System.nanoTime() - startNanos) / 1_000_000L
+                            val delayMs = expectedMs - elapsedMs
+                            if (delayMs > 0L) delay(delayMs)
+                        }
                         if (totalBytes > 0) {
                             val percent = ((downloaded * 100L) / totalBytes).toInt().coerceIn(0, 100)
                             if (percent != lastPercent) {
