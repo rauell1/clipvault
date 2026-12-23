@@ -170,16 +170,6 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
             _state.update { it.copy(error = "Paste a link first.", errorNeedsCookies = false) }
             return
         }
-        if (!parsed.platform.isPrimary) {
-            val sources = Platform.primary.joinToString(", ") { it.displayName }
-            _state.update {
-                it.copy(
-                    error = "ClipVault could not recognise that link. Supported: $sources.",
-                    errorNeedsCookies = false,
-                )
-            }
-            return
-        }
 
         fetchJob?.cancel()
         _state.update {

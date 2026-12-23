@@ -19,7 +19,7 @@ object UrlParser {
     )
 
     private val bareDomainRegex = Regex(
-        pattern = """(?<![\w@./-])((?:www\.)?(?:x\.com|twitter\.com|instagram\.com|instagr\.am|tiktok\.com|linkedin\.com|lnkd\.in|youtu\.be|youtube\.com|music\.youtube\.com|youtube-nocookie\.com)/[^\s<>"'“”‘’]*)""",
+        pattern = """(?<![\w@./-])((?:www\.)?(?:x\.com|twitter\.com|instagram\.com|instagr\.am|threads\.com|threads\.net|tiktok\.com|linkedin\.com|lnkd\.in|youtu\.be|youtube\.com|music\.youtube\.com|youtube-nocookie\.com)/[^\s<>"'“”‘’]*)""",
         option = RegexOption.IGNORE_CASE,
     )
 
@@ -115,8 +115,6 @@ object UrlParser {
         val value = host?.lowercase() ?: return true
         return value.isEmpty() ||
             value.endsWith("play.google.com") ||
-            value.endsWith("facebook.com") ||
-            value.endsWith("threads.net") ||
             value.endsWith("google.com")
     }
 
@@ -126,6 +124,8 @@ object UrlParser {
             Platform.X -> "x.com"
             Platform.INSTAGRAM ->
                 if (lowered.endsWith("instagr.am")) "instagr.am" else "www.instagram.com"
+            Platform.THREADS ->
+                if (lowered.endsWith("threads.net")) "www.threads.net" else "www.threads.com"
             Platform.TIKTOK ->
                 if (lowered.startsWith("vm.") || lowered.startsWith("vt.")) lowered else "www.tiktok.com"
             Platform.LINKEDIN ->
@@ -160,6 +160,7 @@ object UrlParser {
                 val head = segments.dropWhile { it == "share" }.firstOrNull()
                 head !in setOf("p", "reel", "reels", "tv")
             }
+            Platform.THREADS -> segments.none { it == "post" || it == "share" || it == "t" }
             Platform.TIKTOK -> segments.none { it.startsWith("video") } &&
                 segments.none { it.startsWith("photo") } &&
                 !uri.host.orEmpty().startsWith("vm.")
